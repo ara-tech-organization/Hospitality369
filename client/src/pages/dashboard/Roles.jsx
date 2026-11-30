@@ -109,12 +109,8 @@ function RoleForm({ role, onClose, onSaved }) {
       onClose={onClose}
       size="lg"
       title={role ? 'Edit role' : 'New recruitment role'}
-      description="Active roles show on the website right away."
       footer={
         <>
-          <div className="sm:mr-auto sm:self-center">
-            <Toggle checked={v.active} onChange={(active) => setV({ ...v, active })} label="Active" description="Show on the website" />
-          </div>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button type="submit" form="role-form" loading={saving}>{role ? 'Save changes' : 'Create role'}</Button>
         </>
@@ -122,42 +118,82 @@ function RoleForm({ role, onClose, onSaved }) {
     >
       <form id="role-form" onSubmit={save} noValidate className="space-y-4">
         {error && <Alert>{error}</Alert>}
-        <div className="grid gap-4 sm:grid-cols-[1.6fr_1fr_.75fr]">
-          <Input label="Role title" required value={v.title} onChange={(e) => { setV({ ...v, title: e.target.value }); if (errors.title) setErrors((x) => ({ ...x, title: undefined })); }} error={errors.title} maxLength={80} placeholder="e.g. Sommelier" />
-          <Select label="Industry" required value={v.industry} onChange={(e) => setV({ ...v, industry: e.target.value })} error={errors.industry} placeholder="Select industry">
+
+        {/* 1 · the basics */}
+        <div className="grid gap-4 sm:grid-cols-[1fr_210px]">
+          <Input
+            label="Role title"
+            required
+            data-autofocus
+            inputClassName="h-11"
+            value={v.title}
+            onChange={(e) => { setV({ ...v, title: e.target.value }); if (errors.title) setErrors((x) => ({ ...x, title: undefined })); }}
+            error={errors.title}
+            maxLength={80}
+            placeholder="e.g. Sommelier"
+          />
+          <Select label="Industry" required selectClassName="h-11" value={v.industry} onChange={(e) => setV({ ...v, industry: e.target.value })} error={errors.industry} placeholder="Select industry">
             {INDUSTRIES.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
           </Select>
-          <Input label="Display order" type="number" min={0} max={9999} value={v.sortOrder} onChange={(e) => setV({ ...v, sortOrder: e.target.value })} hint="Lower shows first" />
         </div>
-        <Textarea label="Description" rows={2} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} maxLength={600} hint="Shown on the application form." />
+
+        <Textarea
+          label={<>Description <span className="font-normal text-navy-400">· optional</span></>}
+          rows={2}
+          value={v.description}
+          onChange={(e) => setV({ ...v, description: e.target.value })}
+          maxLength={600}
+          placeholder="A line about the job – shown under the role on the application form"
+        />
+
+        {/* 2 · positions */}
         <div>
-          <span className="label">Positions</span>
+          <label htmlFor="new-position" className="label">Positions <span className="font-normal text-navy-400">· optional, candidates pick one</span></label>
           <div className="flex gap-2">
             <Input
+              id="new-position"
               className="flex-1"
+              inputClassName="h-11"
               value={position}
               onChange={(e) => { setPosition(e.target.value); if (errors.positions) setErrors((x) => ({ ...x, positions: undefined })); }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPosition(); } }}
-              placeholder="e.g. Head Sommelier – press Enter to add"
+              placeholder="e.g. Head Sommelier, then press Enter"
               maxLength={80}
               aria-label="New position"
               error={errors.positions}
             />
-            <Button variant="outline" onClick={addPosition} icon={Plus} className="h-[50px]">Add</Button>
+            <Button variant="outline" onClick={addPosition} icon={Plus} className="h-11 shrink-0 self-start">Add</Button>
           </div>
-          <p className="mt-1.5 text-[13px] text-navy-400">Optional. Candidates pick one when they apply.</p>
           {v.positions.length > 0 && (
-            <ul className="mt-2 flex flex-wrap gap-2">
+            <ul className="mt-2.5 flex flex-wrap gap-1.5">
               {v.positions.map((p) => (
-                <li key={p} className="inline-flex items-center gap-1.5 rounded-full bg-navy-50 py-1 pl-3 pr-1.5 text-sm text-navy-700 ring-1 ring-navy-100">
+                <li key={p} className="inline-flex items-center gap-1 rounded-full bg-[#e8f0fe]/60 py-1 pl-3 pr-1 text-[13px] font-medium text-navy-800 ring-1 ring-navy-100">
                   {p}
-                  <button type="button" onClick={() => setV({ ...v, positions: v.positions.filter((x) => x !== p) })} className="rounded-full p-0.5 text-navy-400 hover:bg-white hover:text-coral-600" aria-label={`Remove ${p}`}>
+                  <button type="button" onClick={() => setV({ ...v, positions: v.positions.filter((x) => x !== p) })} className="rounded-full p-1 text-navy-400 transition hover:bg-white hover:text-coral-600" aria-label={`Remove ${p}`}>
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </li>
               ))}
             </ul>
           )}
+        </div>
+
+        {/* 3 · visibility */}
+        <div className="grid overflow-hidden rounded-2xl border border-navy-100 bg-[#f8fafd] sm:grid-cols-2">
+          <div className="flex items-center gap-4 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="role-active" className="block cursor-pointer text-sm font-semibold text-navy-900">Show on website</label>
+              <p className="text-[13px] text-navy-400">{v.active ? 'Candidates can apply' : 'Hidden from candidates'}</p>
+            </div>
+            <Toggle checked={v.active} onChange={(active) => setV({ ...v, active })} id="role-active" />
+          </div>
+          <div className="flex items-center gap-4 border-t border-navy-100 px-4 py-3 sm:border-l sm:border-t-0">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="role-order" className="text-sm font-semibold text-navy-900">Display order</label>
+              <p className="text-[13px] text-navy-400">Lower numbers show first</p>
+            </div>
+            <Input id="role-order" className="w-20" inputClassName="h-10 py-0 text-center" type="number" min={0} max={9999} value={v.sortOrder} onChange={(e) => setV({ ...v, sortOrder: e.target.value })} />
+          </div>
         </div>
       </form>
     </Modal>

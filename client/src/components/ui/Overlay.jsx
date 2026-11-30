@@ -31,7 +31,13 @@ function useOverlay(open, onClose) {
     };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    setTimeout(() => ref.current?.querySelector('[data-autofocus], input, select, textarea, button')?.focus(), 30);
+    // focus the first field, not the header's close button (which would show a focus ring on open)
+    setTimeout(() => {
+      const root = ref.current;
+      if (!root) return;
+      const target = root.querySelector('[data-autofocus]') || root.querySelector('input:not([type="hidden"]), select, textarea') || root.querySelector('button');
+      target?.focus();
+    }, 30);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
@@ -53,7 +59,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className={cx('relative flex max-h-[92vh] w-full animate-scale-in flex-col rounded-t-3xl bg-white shadow-lift sm:rounded-3xl', widths[size])}
+        className={cx('relative flex max-h-[calc(100dvh-2rem)] w-full animate-scale-in flex-col rounded-t-3xl bg-white shadow-lift sm:rounded-3xl', widths[size])}
       >
         <div className="flex items-start justify-between gap-4 border-b border-navy-100 px-6 py-5">
           <div>
