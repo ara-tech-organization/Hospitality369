@@ -6,6 +6,7 @@ import Button from '../../components/ui/Button';
 import { Input, Select, Textarea } from '../../components/ui/Form';
 import { Alert } from '../../components/ui/Feedback';
 import { useApi } from '../../hooks/useApi';
+import { useLivePublic } from '../../lib/publicLive';
 import api, { errorMessage, fieldErrors } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
 import { PROGRAM_CONTENT } from './programContent';
@@ -110,7 +111,8 @@ function ModuleSwitcher({ module }) {
 
 export default function ProgramPage({ module }) {
   const content = PROGRAM_CONTENT[module];
-  const { data, loading } = useApi('/public/programs', { module });
+  const { data, loading, reload } = useApi('/public/programs', { module });
+  useLivePublic('programs', reload);
   const programs = data?.programs || [];
   const [selected, setSelected] = useState('');
 

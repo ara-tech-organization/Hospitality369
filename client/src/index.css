@@ -318,13 +318,25 @@
    public website is untouched)
    ===================================================================== */
 .gdash {
-  font-family: 'Google Sans Text', 'Google Sans', Roboto, Arial, sans-serif;
+  font-family: 'Inter Variable', Inter, Roboto, Arial, sans-serif;
+  font-feature-settings: 'cv11', 'ss03'; /* Inter: cleaner a/l shapes, rounded quotes */
   color: #1f1f1f;
 }
 .gdash h1, .gdash h2, .gdash h3, .gdash h4 {
-  font-family: 'Google Sans', Roboto, Arial, sans-serif;
-  letter-spacing: 0;
+  font-family: 'Inter Variable', Inter, Roboto, Arial, sans-serif;
+  letter-spacing: -0.015em;
 }
+/* utilities that pointed at the public-site fonts – also inside drawers, dialogs
+   and toasts, which render in portals outside .gdash (body.dash-font is set
+   while a dashboard screen is open, see hooks/useDashboardFont.js) */
+.gdash .font-sans, .gdash .font-display,
+body.dash-font, body.dash-font .font-sans, body.dash-font .font-display,
+body.dash-font h1, body.dash-font h2, body.dash-font h3, body.dash-font h4 {
+  font-family: 'Inter Variable', Inter, Roboto, Arial, sans-serif;
+}
+body.dash-font { font-feature-settings: 'cv11', 'ss03'; }
+/* even-width figures so counts and dates line up in tables and stat cards */
+.gdash table, .gdash .tabular-nums { font-variant-numeric: tabular-nums; }
 /* flat outlined cards */
 .gdash .card {
   border-radius: 16px;
@@ -375,5 +387,5 @@
 /* chips / badges */
 .gdash .ring-inset { border-radius: 8px; }
 /* headings that used the brand display font */
-.gdash .font-display { font-family: 'Google Sans', Roboto, Arial, sans-serif; }
+.gdash .font-display { font-family: 'Inter Variable', Inter, Roboto, Arial, sans-serif; letter-spacing: -0.02em; }
 .gdash .eyebrow { display: none; }

@@ -87,6 +87,10 @@ export default function SuccessDialog({ open, result, onClose, onApplyAgain }) {
               <div>
                 <dt className="text-[11px] font-bold uppercase tracking-[.16em] text-navy-400">Applied for</dt>
                 <dd className="mt-1 font-semibold text-navy-950">{result.application.position || result.application.role}</dd>
+                {/* listed role with a chosen position: show the role underneath */}
+                {result.application.role !== 'Others' && result.application.position && result.application.position !== result.application.role && (
+                  <dd className="text-xs text-navy-400">{result.application.role}</dd>
+                )}
               </div>
               <div>
                 <dt className="text-[11px] font-bold uppercase tracking-[.16em] text-navy-400">Reference</dt>

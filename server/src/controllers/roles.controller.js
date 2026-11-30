@@ -6,23 +6,52 @@ const ApiError = require('../utils/ApiError');
 const { asyncHandler, slugify, escapeRegex } = require('../utils/helpers');
 const { INDUSTRIES } = require('../constants');
 
-const roleBody = z.object({
+// Position names are optional, but each must be a real name: at least 2 letters
+// (not only numbers/symbols) and a safe set of characters.
+const POSITION_LETTERS = /\p{L}.*\p{L}/u;
+const POSITION_CHARS = /^[\p{L}\p{M}\p{N} .,&'’()/+-]+$/u;
+const positionsList = z
+  .array(z.string().trim().max(80, 'Keep each position under 80 characters'))
+  .max(20, 'Up to 20 positions per role')
+  .superRefine((arr, ctx) => {
+    // reported on "positions" itself so the dashboard shows it under the Positions field
+    for (const p of arr) {
+      let problem = '';
+      if (p.length < 2) problem = 'needs at least 2 characters';
+      else if (!POSITION_LETTERS.test(p)) problem = 'must contain letters, not only numbers or symbols';
+      else if (!POSITION_CHARS.test(p)) problem = "can only use letters, numbers, spaces and - & / ( ) . , '";
+      if (problem) {
+        ctx.addIssue({ code: 'custom', message: `"${p}" ${problem}` });
+        return;
+      }
+    }
+  })
+  .transform((arr) => {
+    // tidy spaces and drop repeats (case-insensitive), keeping the first spelling
+    const seen = new Set();
+    return arr.map((p) => p.replace(/\s+/g, ' ')).filter((p) => !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase()));
+  });
+
+// No .default() here: zod v4 applies defaults even inside .partial(), which would
+// make a partial update (e.g. only `active`) wipe the description and positions.
+const roleFields = {
   title: z.string().trim().min(2, 'Title is required').max(80),
-  industry: z.enum(INDUSTRIES, { errorMap: () => ({ message: 'Select an industry' }) }),
-  description: z.string().trim().max(600).optional().default(''),
-  positions: z
-    .array(z.string().trim().min(2).max(80))
-    .max(20, 'Up to 20 positions per role')
-    .optional()
-    .default([])
-    .transform((arr) => [...new Set(arr)]),
-  active: z.boolean().optional(),
-  sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
-});
+  industry: z.enum(INDUSTRIES, { error: 'Select an industry' }),
+  description: z.string().trim().max(600),
+  positions: positionsList,
+  active: z.boolean(),
+  sortOrder: z.coerce.number().int().min(0).max(9999),
+};
 
 const schemas = {
-  create: roleBody,
-  update: roleBody.partial(),
+  create: z.object({
+    ...roleFields,
+    description: roleFields.description.optional().default(''),
+    positions: z.array(z.string()).optional().default([]).pipe(positionsList),
+    active: roleFields.active.optional(),
+    sortOrder: roleFields.sortOrder.optional(),
+  }),
+  update: z.object(roleFields).partial(),
   toggle: z.object({ active: z.boolean() }),
 };
 
@@ -61,9 +90,18 @@ const options = asyncHandler(async (_req, res) => {
   res.json({ success: true, roles });
 });
 
+/** 409 with a message that says which role clashes (and if it is just switched off) */
+function duplicateTitle(existing) {
+  const hint = existing.active
+    ? 'Use a different title, or edit the existing role.'
+    : 'It is currently inactive – activate it from the roles list instead of creating a new one.';
+  const msg = `A role called "${existing.title}" already exists. ${hint}`;
+  return ApiError.conflict(msg, { fields: { title: msg } });
+}
+
 const create = asyncHandler(async (req, res) => {
   const exists = await JobRole.findOne({ title: req.body.title }).collation({ locale: 'en', strength: 2 });
-  if (exists) throw ApiError.conflict('A role with this title already exists', { fields: { title: 'Already exists' } });
+  if (exists) throw duplicateTitle(exists);
   const role = await JobRole.create({
     ...req.body,
     slug: await uniqueSlug(req.body.title),
@@ -81,7 +119,7 @@ const update = asyncHandler(async (req, res) => {
 
   if (req.body.title && req.body.title.toLowerCase() !== role.title.toLowerCase()) {
     const clash = await JobRole.findOne({ title: req.body.title, _id: { $ne: role._id } }).collation({ locale: 'en', strength: 2 });
-    if (clash) throw ApiError.conflict('A role with this title already exists', { fields: { title: 'Already exists' } });
+    if (clash) throw duplicateTitle(clash);
     role.slug = await uniqueSlug(req.body.title, role._id);
   }
   Object.assign(role, req.body, { updatedBy: req.user._id });

@@ -32,7 +32,7 @@ const schemas = {
     scope: z.enum(['filtered', 'all']).optional(),
   }),
   status: z.object({
-    status: z.enum(APPLICATION_STATUSES, { errorMap: () => ({ message: 'Select a valid status' }) }),
+    status: z.enum(APPLICATION_STATUSES, { error: 'Select a valid status' }),
     note: z.string().trim().max(1000).optional().or(z.literal('')),
   }),
 };

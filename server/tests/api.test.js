@@ -264,6 +264,37 @@ describe('management', () => {
     assert.equal((await superAgent.delete(`/api/roles/${created.body.role._id}`)).status, 200);
   });
 
+  test('positions must contain letters (optional field)', async () => {
+    for (const bad of ['123', '2024', '--', '7 7', '<b>Chef</b>']) {
+      const r = await superAgent.post('/api/roles').send({ title: `Pos Test ${bad.length}`, industry: 'bar', positions: ['Bar Manager', bad] });
+      assert.equal(r.status, 400, `"${bad}" should be refused`);
+      assert.ok(r.body.details.fields.positions, 'error reported on the positions field');
+    }
+    const ok = await superAgent.post('/api/roles').send({ title: 'Pos Test Ok', industry: 'bar', positions: ['Chef de Partie 2', 'F&B Supervisor', 'Waiter/Waitress', 'chef de partie 2'] });
+    assert.equal(ok.status, 201);
+    assert.deepEqual(ok.body.role.positions, ['Chef de Partie 2', 'F&B Supervisor', 'Waiter/Waitress']);
+    const none = await superAgent.post('/api/roles').send({ title: 'Pos Test None', industry: 'bar' });
+    assert.equal(none.status, 201, 'positions stay optional');
+    await superAgent.delete(`/api/roles/${ok.body.role._id}`);
+    await superAgent.delete(`/api/roles/${none.body.role._id}`);
+  });
+
+  test('partial role updates keep the fields that were not sent', async () => {
+    const created = await superAgent.post('/api/roles').send({ title: 'Barista', industry: 'restaurant', description: 'Coffee bar', positions: ['Head Barista', 'Barista'] });
+    assert.equal(created.status, 201);
+    assert.deepEqual(created.body.role.positions, ['Head Barista', 'Barista']);
+    const id = created.body.role._id;
+    const upd = await superAgent.patch(`/api/roles/${id}`).send({ title: 'Senior Barista' });
+    assert.equal(upd.status, 200);
+    assert.equal(upd.body.role.description, 'Coffee bar');
+    assert.deepEqual(upd.body.role.positions, ['Head Barista', 'Barista']);
+    const bare = await superAgent.post('/api/roles').send({ title: 'Runner', industry: 'banquet' });
+    assert.deepEqual(bare.body.role.positions, []);
+    assert.equal(bare.body.role.description, '');
+    await superAgent.delete(`/api/roles/${id}`);
+    await superAgent.delete(`/api/roles/${bare.body.role._id}`);
+  });
+
   test('audit log records admin actions', async () => {
     const res = await superAgent.get('/api/audit-logs');
     const actions = res.body.items.map((i) => i.action);

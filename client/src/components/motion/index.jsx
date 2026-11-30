@@ -74,7 +74,7 @@ export function Tilt({ className, children, max = 8 }) {
     if (ref.current) ref.current.style.transform = 'perspective(1000px) rotateY(0) rotateX(0)';
   };
   return (
-    <div ref={ref} onMouseMove={onMove} onMouseLeave={reset} className={cx('transition-transform duration-300 ease-out [transform-style:preserve-3d]', className)}>
+    <div ref={ref} onMouseMove={onMove} onMouseLeave={reset} className={cx('transition-transform duration-300 ease-out', className)}>
       {children}
     </div>
   );

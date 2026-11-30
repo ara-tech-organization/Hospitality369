@@ -16,21 +16,21 @@ const realtime = require('../realtime');
 /* ----------------------------- validation ----------------------------- */
 
 const name = z
-  .string({ required_error: 'Full name is required' })
+  .string({ error: 'Full name is required' })
   .trim()
   .min(2, 'Enter your full name')
   .max(100, 'Name is too long')
   .regex(/^[\p{L}\p{M}' .-]+$/u, 'Name can only contain letters, spaces, apostrophes and hyphens');
 
 const email = z
-  .string({ required_error: 'Email is required' })
+  .string({ error: 'Email is required' })
   .trim()
   .toLowerCase()
   .max(254)
   .email('Enter a valid email address');
 
 const mobile = z
-  .string({ required_error: 'Mobile number is required' })
+  .string({ error: 'Mobile number is required' })
   .trim()
   .regex(/^\+?[0-9 ()-]{7,20}$/, 'Enter a valid mobile number')
   .refine((v) => {
@@ -46,14 +46,14 @@ const schemas = {
     email,
     mobile,
     // a listed role id, or "other" when the candidate's role isn't listed
-    role: z.union([objectId, z.literal(OTHER_ROLE)], { errorMap: () => ({ message: 'Select the role you are applying for' }) }),
+    role: z.union([objectId, z.literal(OTHER_ROLE)], { error: 'Select the role you are applying for' }),
     position: z.string().trim().max(80, 'Keep this under 80 characters').optional().or(z.literal('')),
-    consent: z.preprocess((v) => v === true || v === 'true' || v === 'on', z.literal(true, { errorMap: () => ({ message: 'Please accept the privacy notice' }) })),
+    consent: z.preprocess((v) => v === true || v === 'true' || v === 'on', z.literal(true, { error: 'Please accept the privacy notice' })),
     referralCode: z.string().trim().toUpperCase().max(20).optional().or(z.literal('')),
     website: z.string().max(0, 'Bot detected').optional().or(z.literal('')), // honeypot
   }).superRefine((v, ctx) => {
     if (v.role === OTHER_ROLE && (!v.position || v.position.length < 2)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['position'], message: 'Enter the role or position you are applying for' });
+      ctx.addIssue({ code: 'custom', path: ['position'], message: 'Enter the role or position you are applying for' });
     }
   }),
   join: z.object({
@@ -81,7 +81,7 @@ const schemas = {
     email,
     mobile: mobile.optional().or(z.literal('')),
     company: z.string().trim().max(120).optional().or(z.literal('')),
-    topic: z.enum(CONTACT_TOPICS, { errorMap: () => ({ message: 'Choose what you would like to talk about' }) }),
+    topic: z.enum(CONTACT_TOPICS, { error: 'Choose what you would like to talk about' }),
     message: z.string().trim().min(10, 'Tell us a little more (at least 10 characters)').max(1500),
     website: z.string().max(0).optional().or(z.literal('')), // honeypot
   }),

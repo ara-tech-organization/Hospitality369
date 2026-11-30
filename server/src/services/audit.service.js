@@ -41,6 +41,9 @@ async function audit(req, action, { entity, entityId, summary, metadata } = {}) 
     if (action.startsWith('admin.')) realtime.changedForSuperAdmins(['admins']);
     if (action === 'settings.updated') realtime.changedForSuperAdmins(['settings']);
     realtime.changedForSuperAdmins(['audit']);
+    // the public website shows roles and site settings – refresh open pages live
+    if (action.startsWith('role.')) realtime.publicChanged(['roles']);
+    if (action === 'settings.updated') realtime.publicChanged(['config']);
     // permissions / password / status changed → make that admin's live connection re-check access
     if (['admin.updated', 'admin.password_reset', 'admin.deleted'].includes(action) && entityId) realtime.refreshUser(entityId);
   } catch (err) {

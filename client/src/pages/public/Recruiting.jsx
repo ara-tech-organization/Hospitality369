@@ -10,6 +10,7 @@ import Index from '../../components/ui/SectionIndex';
 import { Reveal, Magnetic, LineReveal, CountUp, HexIcon, SpotlightCard } from '../../components/motion';
 import { usePublicConfig } from '../../hooks/usePublicConfig';
 import { useApi } from '../../hooks/useApi';
+import { useLivePublic } from '../../lib/publicLive';
 import { useToast } from '../../context/ToastContext';
 import { INDUSTRY_LABEL } from '../../lib/constants';
 import { cx } from '../../lib/format';
@@ -190,7 +191,8 @@ export default function Recruiting() {
   const [params] = useSearchParams();
   const config = usePublicConfig();
   const toast = useToast();
-  const { data, loading } = useApi('/public/roles');
+  const { data, loading, reload } = useApi('/public/roles');
+  useLivePublic('roles', reload); // dashboard role changes appear without a refresh
   const roles = useMemo(() => data?.roles || [], [data]);
   const [pick, setPick] = useState(null);
   const [progress, setProgress] = useState({});

@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, ArrowUpRight, Hotel, UtensilsCrossed, Wine, PartyPopper, Plus, Phone, MapPin, Gift, ChefHat, BedDouble,
-  Lightbulb, Store, ConciergeBell, Check, Briefcase,
+  Lightbulb, Store, ConciergeBell, Check, Briefcase, GraduationCap,
 } from 'lucide-react';
 import Seo from '../../components/seo/Seo';
+import { useLivePublic } from '../../lib/publicLive';
 import Button from '../../components/ui/Button';
 import Index from '../../components/ui/SectionIndex';
 import {
@@ -57,7 +58,7 @@ function Honeycomb({ openRoles }) {
         };
         if (h.center) {
           return (
-            <Link key="center" to="/recruiting" style={style} className="hex group absolute z-10 flex animate-scale-in flex-col items-center justify-center bg-navy-950 text-center text-white transition-transform duration-500 hover:scale-105">
+            <Link key="center" to="/recruiting#apply" style={style} className="hex group absolute z-10 flex animate-scale-in flex-col items-center justify-center bg-navy-950 text-center text-white transition-transform duration-500 hover:scale-105">
               <span className="hex-pattern absolute inset-0" aria-hidden />
               <span className="absolute inset-0 bg-gradient-to-br from-brand-500/0 to-brand-500/30 opacity-0 transition-opacity duration-500 group-hover:opacity-100" aria-hidden />
               <span className="relative flex h-2.5 w-2.5" aria-hidden>
@@ -86,7 +87,7 @@ function Honeycomb({ openRoles }) {
       })}
 
       <div className="absolute -left-2 bottom-2 z-20 hidden sm:block" style={parallax(30)}>
-        <Link to="/recruiting" className="group relative flex h-[132px] w-[132px] items-center justify-center rounded-full bg-white shadow-lift ring-1 ring-navy-100" aria-label="Apply now">
+        <Link to="/recruiting#apply" className="group relative flex h-[132px] w-[132px] items-center justify-center rounded-full bg-white shadow-lift ring-1 ring-navy-100" aria-label="Apply now">
           <CircularText text="30+ years · hospitality expertise · " size={132} className="absolute inset-0 text-navy-700" />
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-glow transition-transform duration-500 group-hover:rotate-45 group-hover:scale-110">
             <ArrowUpRight className="h-6 w-6" aria-hidden />
@@ -99,7 +100,8 @@ function Honeycomb({ openRoles }) {
 
 function Hero() {
   const handlers = useParallax();
-  const { data } = useApi('/public/roles');
+  const { data, reload } = useApi('/public/roles');
+  useLivePublic('roles', reload);
   return (
     <section {...handlers} className="mesh-light relative isolate overflow-hidden pb-20 pt-28 lg:min-h-[100svh] lg:pt-32">
       <div className="pointer-events-none absolute inset-0 -z-10 [background:radial-gradient(520px_circle_at_var(--mx,75%)_var(--my,35%),rgba(247,144,30,.14),transparent_60%)]" aria-hidden />
@@ -129,7 +131,7 @@ function Hero() {
           </p>
 
           <div className="mt-10 flex animate-fade-up flex-wrap items-center gap-3 [animation-delay:600ms]">
-            <Magnetic><Button to="/recruiting" variant="brand" size="lg" iconRight={ArrowRight}>Apply for a role</Button></Magnetic>
+            <Magnetic><Button to="/recruiting#apply" variant="brand" size="lg" iconRight={ArrowRight}>Apply for a role</Button></Magnetic>
             <Magnetic><Button href="#open-roles" variant="outline" size="lg">View open roles</Button></Magnetic>
           </div>
 
@@ -258,7 +260,7 @@ function ArchCard({ s, i }) {
         <span className="pointer-events-none absolute -inset-3 rounded-b-[44px] rounded-t-[999px] border-2 border-brand-400/0 opacity-0 transition-all duration-700 group-hover:-inset-4 group-hover:border-brand-400/70 group-hover:opacity-100" aria-hidden />
 
         <div className="relative h-full overflow-hidden rounded-b-[36px] rounded-t-[999px] bg-navy-900 shadow-[0_40px_80px_-35px_rgba(11,16,48,.6)] transition-shadow duration-700 group-hover:shadow-glow-lg">
-          <img src={s.image} alt={s.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-all duration-[1.4s] ease-out group-hover:scale-110 lg:grayscale-[35%] lg:group-hover:grayscale-0" />
+          <img src={s.image} alt={s.title} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-all duration-[1.4s] ease-out group-hover:scale-110 lg:grayscale-[35%] lg:group-hover:grayscale-0" />
           <div className="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/25 to-transparent" />
 
           {/* big outlined number */}
@@ -287,9 +289,9 @@ function ArchCard({ s, i }) {
                     </li>
                   ))}
                 </ul>
-                <a href={`tel:${COMPANY.phone.replace(/\s/g, '')}`} className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-navy-950 transition-all hover:gap-3 hover:bg-brand-500 hover:text-white">
+                <Link to="/contact" className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-navy-950 transition-all hover:gap-3 hover:bg-brand-500 hover:text-white">
                   Talk to us <ArrowRight className="h-4 w-4" aria-hidden />
-                </a>
+                </Link>
               </div>
             </div>
           </div>
@@ -461,7 +463,8 @@ function RoleCard({ role, n }) {
 }
 
 function RolesExplorer() {
-  const { data, loading } = useApi('/public/roles');
+  const { data, loading, reload } = useApi('/public/roles');
+  useLivePublic('roles', reload);
   const roles = useMemo(() => data?.roles || [], [data]);
   const [filter, setFilter] = useState('all');
   const counts = useMemo(() => {
@@ -536,7 +539,7 @@ function RolesExplorer() {
               <p className="font-display text-xl font-semibold">Ready to apply?</p>
               <p className="text-sm text-navy-200">One short form · your CV · about three minutes.</p>
             </div>
-            <Magnetic><Button to="/recruiting" variant="brand" iconRight={ArrowRight}>Start application</Button></Magnetic>
+            <Magnetic><Button to="/recruiting#apply" variant="brand" iconRight={ArrowRight}>Start application</Button></Magnetic>
           </div>
         </div>
       </div>
@@ -559,7 +562,7 @@ function Process() {
         <div className="lg:sticky lg:top-32 lg:self-start">
           <Index n="02" label="How it works" />
           <h2 id="process-heading" className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">Three steps to<br />your <span className="brand-text">next role.</span></h2>
-          <div className="mt-8"><Magnetic><Button to="/recruiting" variant="primary" size="lg" iconRight={ArrowRight}>Start now</Button></Magnetic></div>
+          <div className="mt-8"><Magnetic><Button to="/recruiting#apply" variant="primary" size="lg" iconRight={ArrowRight}>Start now</Button></Magnetic></div>
         </div>
         <div className="space-y-6 pb-[6vh]">
           {STEPS.map((s, i) => (
@@ -629,7 +632,7 @@ function Finale() {
             <Reveal as="span" className="block" delay={120}>your <span className="brand-text">dream team.</span></Reveal>
           </h2>
           <Magnetic strength={0.45}>
-            <Link to="/recruiting" className="group relative flex h-[190px] w-[190px] items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 shadow-glow-lg transition-transform duration-500 hover:scale-105" aria-label="Apply now">
+            <Link to="/recruiting#apply" className="group relative flex h-[190px] w-[190px] items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 shadow-glow-lg transition-transform duration-500 hover:scale-105" aria-label="Apply now">
               <CircularText text="Apply now · Join Hospitality369 · " size={190} className="absolute inset-0 text-white" />
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-brand-600 transition-transform duration-500 group-hover:rotate-45">
                 <ArrowUpRight className="h-7 w-7" aria-hidden />
@@ -656,8 +659,16 @@ function Finale() {
               <p className="mt-1 flex items-center gap-2 font-display text-2xl font-semibold text-white">Refer & earn points <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" aria-hidden /></p>
             </Link>
           ) : (
-            <Link to="/training" className="group rounded-3xl border border-white/10 p-6 transition hover:bg-white/[.04]">
-              <p className="font-display text-2xl font-semibold text-white">Explore training →</p>
+            <Link to="/training" className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-400 to-brand-600 p-6 transition duration-500 hover:-translate-y-1 hover:shadow-glow-lg">
+              <GraduationCap className="absolute -bottom-6 -right-4 h-32 w-32 text-white/10 transition duration-700 group-hover:-rotate-6 group-hover:scale-110" aria-hidden />
+              <GraduationCap className="h-5 w-5 text-white" aria-hidden />
+              <p className="mt-6 text-sm text-white/85">Sharpen your skills</p>
+              <p className="mt-1 flex items-center gap-2 font-display text-2xl font-semibold text-white">
+                Explore training
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 transition duration-500 group-hover:translate-x-1 group-hover:bg-white group-hover:text-brand-600">
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </span>
+              </p>
             </Link>
           )}
         </div>

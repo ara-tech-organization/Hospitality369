@@ -16,6 +16,10 @@ import { useLiveRefresh } from '../../context/RealtimeContext';
 
 const EMPTY = { title: '', industry: '', description: '', positions: [], active: true, sortOrder: 0 };
 
+// Position names: at least 2 letters (not only numbers), and a safe set of characters
+const POSITION_LETTERS = /\p{L}.*\p{L}/u;
+const POSITION_CHARS = /^[\p{L}\p{M}\p{N} .,&'’()/+-]+$/u;
+
 function RoleForm({ role, onClose, onSaved }) {
   const toast = useToast();
   const [v, setV] = useState(role ? { ...EMPTY, ...role } : EMPTY);
@@ -24,17 +28,40 @@ function RoleForm({ role, onClose, onSaved }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  /** Problem with a position name, or '' if it's fine. Positions are optional, but each one must be a real name. */
+  const positionProblem = (p, list = v.positions) => {
+    if (p.length < 2) return 'Enter at least 2 characters';
+    if (!POSITION_LETTERS.test(p)) return 'Use letters – a position can’t be only numbers or symbols';
+    if (!POSITION_CHARS.test(p)) return 'Use letters, numbers, spaces and - & / ( ) . , ’ only';
+    if (list.some((x) => x.toLowerCase() === p.toLowerCase())) return 'This position is already listed';
+    if (list.length >= 20) return 'Up to 20 positions per role';
+    return '';
+  };
+
   const addPosition = () => {
-    const p = position.trim();
-    if (p.length < 2) return;
-    if (v.positions.some((x) => x.toLowerCase() === p.toLowerCase())) {
-      setErrors((e) => ({ ...e, positions: 'This position is already listed' }));
+    const p = position.trim().replace(/\s+/g, ' ');
+    if (!p) return;
+    const problem = positionProblem(p);
+    if (problem) {
+      setErrors((e) => ({ ...e, positions: problem }));
       return;
     }
-    if (v.positions.length >= 20) return;
     setV((x) => ({ ...x, positions: [...x.positions, p] }));
     setPosition('');
     setErrors((e) => ({ ...e, positions: undefined }));
+  };
+
+  /** After a failed save, bring the problem into view: scroll the modal to the first
+   *  invalid field (or the error banner) and put the cursor there. */
+  const revealFirstError = () => {
+    setTimeout(() => {
+      const form = document.getElementById('role-form');
+      const target = form?.querySelector('[aria-invalid="true"]') || form?.firstElementChild;
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.focus?.({ preventScroll: true });
+      if (typeof target.select === 'function') target.select();
+    }, 60);
   };
 
   const save = async (e) => {
@@ -42,11 +69,22 @@ function RoleForm({ role, onClose, onSaved }) {
     const errs = {};
     if (v.title.trim().length < 2) errs.title = 'Title is required';
     if (!v.industry) errs.industry = 'Select an industry';
+    // a position typed but not yet added: check it and include it, rather than silently dropping it
+    const pending = position.trim().replace(/\s+/g, ' ');
+    let positions = v.positions;
+    if (pending) {
+      const problem = positionProblem(pending);
+      if (problem) errs.positions = problem;
+      else positions = [...positions, pending];
+    }
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      revealFirstError();
+      return;
+    }
     setSaving(true);
     setError('');
-    const body = { title: v.title.trim(), industry: v.industry, description: v.description.trim(), positions: v.positions, active: v.active, sortOrder: Number(v.sortOrder) || 0 };
+    const body = { title: v.title.trim(), industry: v.industry, description: v.description.trim(), positions, active: v.active, sortOrder: Number(v.sortOrder) || 0 };
     try {
       if (role) await api.patch(`/roles/${role._id}`, body);
       else await api.post('/roles', body);
@@ -54,8 +92,12 @@ function RoleForm({ role, onClose, onSaved }) {
       onSaved();
       onClose();
     } catch (err) {
-      setErrors(fieldErrors(err));
-      setError(errorMessage(err));
+      const fields = fieldErrors(err);
+      setErrors(fields);
+      // field problems (e.g. "already exists") are shown under the field itself;
+      // the banner is only for errors that don't belong to a field
+      setError(Object.keys(fields).length ? '' : errorMessage(err));
+      revealFirstError();
     } finally {
       setSaving(false);
     }
@@ -67,30 +109,34 @@ function RoleForm({ role, onClose, onSaved }) {
       onClose={onClose}
       size="lg"
       title={role ? 'Edit role' : 'New recruitment role'}
-      description="Active roles appear immediately on the public application form."
+      description="Active roles show on the website right away."
       footer={
         <>
+          <div className="sm:mr-auto sm:self-center">
+            <Toggle checked={v.active} onChange={(active) => setV({ ...v, active })} label="Active" description="Show on the website" />
+          </div>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button type="submit" form="role-form" loading={saving}>{role ? 'Save changes' : 'Create role'}</Button>
         </>
       }
     >
-      <form id="role-form" onSubmit={save} noValidate className="space-y-5">
+      <form id="role-form" onSubmit={save} noValidate className="space-y-4">
         {error && <Alert>{error}</Alert>}
-        <div className="grid gap-5 sm:grid-cols-[1.5fr_1fr]">
-          <Input label="Role title" required value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} error={errors.title} maxLength={80} placeholder="e.g. Sommelier" />
+        <div className="grid gap-4 sm:grid-cols-[1.6fr_1fr_.75fr]">
+          <Input label="Role title" required value={v.title} onChange={(e) => { setV({ ...v, title: e.target.value }); if (errors.title) setErrors((x) => ({ ...x, title: undefined })); }} error={errors.title} maxLength={80} placeholder="e.g. Sommelier" />
           <Select label="Industry" required value={v.industry} onChange={(e) => setV({ ...v, industry: e.target.value })} error={errors.industry} placeholder="Select industry">
             {INDUSTRIES.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
           </Select>
+          <Input label="Display order" type="number" min={0} max={9999} value={v.sortOrder} onChange={(e) => setV({ ...v, sortOrder: e.target.value })} hint="Lower shows first" />
         </div>
-        <Textarea label="Description" rows={3} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} maxLength={600} hint="Shown to candidates when they select this role." />
+        <Textarea label="Description" rows={2} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} maxLength={600} hint="Shown on the application form." />
         <div>
           <span className="label">Positions</span>
           <div className="flex gap-2">
             <Input
               className="flex-1"
               value={position}
-              onChange={(e) => setPosition(e.target.value)}
+              onChange={(e) => { setPosition(e.target.value); if (errors.positions) setErrors((x) => ({ ...x, positions: undefined })); }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPosition(); } }}
               placeholder="e.g. Head Sommelier – press Enter to add"
               maxLength={80}
@@ -99,9 +145,9 @@ function RoleForm({ role, onClose, onSaved }) {
             />
             <Button variant="outline" onClick={addPosition} icon={Plus} className="h-[50px]">Add</Button>
           </div>
-          <p className="mt-1.5 text-[13px] text-navy-400">Candidates choose one of these. Leave empty to let them type a position.</p>
+          <p className="mt-1.5 text-[13px] text-navy-400">Optional. Candidates pick one when they apply.</p>
           {v.positions.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-2">
+            <ul className="mt-2 flex flex-wrap gap-2">
               {v.positions.map((p) => (
                 <li key={p} className="inline-flex items-center gap-1.5 rounded-full bg-navy-50 py-1 pl-3 pr-1.5 text-sm text-navy-700 ring-1 ring-navy-100">
                   {p}
@@ -112,10 +158,6 @@ function RoleForm({ role, onClose, onSaved }) {
               ))}
             </ul>
           )}
-        </div>
-        <div className="grid items-center gap-5 sm:grid-cols-2">
-          <Input label="Display order" type="number" min={0} max={9999} value={v.sortOrder} onChange={(e) => setV({ ...v, sortOrder: e.target.value })} hint="Lower numbers appear first" />
-          <Toggle checked={v.active} onChange={(active) => setV({ ...v, active })} label="Active" description="Visible on the application form" />
         </div>
       </form>
     </Modal>

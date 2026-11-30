@@ -1,4 +1,11 @@
+const { z } = require('zod');
 const ApiError = require('../utils/ApiError');
+
+// zod v4 says "Invalid input: expected string, received undefined" for a missing
+// field; keep the plain wording users saw before. Schema-specific messages still win.
+z.config({
+  customError: (iss) => (iss.code === 'invalid_type' && iss.input === undefined ? 'This field is required' : undefined),
+});
 
 /**
  * Validate req[source] against a zod schema. Replaces the source with the parsed

@@ -7,6 +7,9 @@
  * - `changed(scopes, perm)` tells dashboards to re-fetch; `notify(...)` sends toasts.
  * - When an admin's access changes, `refreshUser(id)` drops their sockets; the client
  *   reconnects and rooms are re-evaluated from the database.
+ * - A separate, anonymous `/public` namespace lets the public website refresh live
+ *   (roles, site settings). It only ever carries scope names – never personal data –
+ *   and accepts no events from clients. The staff namespace stays cookie-authenticated.
  * All emit helpers are no-ops until `init()` runs (e.g. during tests).
  */
 const { Server } = require('socket.io');
@@ -16,6 +19,10 @@ const env = require('./config/env');
 const User = require('./models/User');
 
 let io = null;
+let publicNs = null;
+
+/** Scopes the public website listens for */
+const PUBLIC_SCOPES = ['roles', 'config', 'programs'];
 
 const room = {
   staff: 'staff',
@@ -51,6 +58,14 @@ function init(httpServer) {
     if (user.isSuperAdmin()) socket.join(room.superadmin);
     socket.emit('ready', { at: Date.now() });
   });
+
+  // Public website: no auth, receive-only. Anything a client sends is ignored.
+  publicNs = io.of('/public');
+  publicNs.on('connection', (socket) => {
+    socket.onAny(() => {});
+    socket.emit('ready', { at: Date.now() });
+  });
+
   if (!env.isTest) console.log('[realtime] WebSocket server ready on /socket.io');
   return io;
 }
@@ -80,4 +95,11 @@ function refreshUser(userId) {
   io.in(room.user(String(userId))).disconnectSockets(true);
 }
 
-module.exports = { init, changed, changedForSuperAdmins, notify, refreshUser };
+/** Tell open public pages that public data changed (they re-fetch the public API). */
+function publicChanged(scopes) {
+  if (!publicNs) return;
+  const list = [].concat(scopes).filter((s) => PUBLIC_SCOPES.includes(s));
+  if (list.length) publicNs.emit('public:changed', { scopes: list, at: Date.now() });
+}
+
+module.exports = { init, changed, changedForSuperAdmins, notify, refreshUser, publicChanged };

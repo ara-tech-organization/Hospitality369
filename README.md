@@ -82,6 +82,7 @@ The dashboard updates itself in real time over Socket.IO (`server/src/realtime.j
 - Sockets authenticate with the same httpOnly session cookie as the API; anonymous connections are refused.
 - Events are routed by permission, so candidate names are only sent to staff who may view candidates.
 - When an admin's permissions change, or they are deactivated or deleted, their live connection is dropped and re-checked.
+- **The public website is live too.** Pages connect to a separate, anonymous, receive-only `/public` namespace. When staff add, edit, switch off or delete a role, or change site settings (pausing applications, contact phone/email/address), open pages (Home, Recruiting incl. the application form, Contact, footer) re-fetch the public API and update in place. It only carries scope names (`roles`, `config`, `programs`), never personal data; the staff namespace still refuses anonymous connections. The socket library is loaded after the page renders (`client/src/lib/publicLive.js`).
 - **Deployment:** if the app runs behind a reverse proxy (Nginx, a load balancer), it must forward WebSocket upgrades for `/socket.io` (in Nginx: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`). If WebSockets are blocked, Socket.IO falls back to long-polling automatically.
 
 ### Feature switches
@@ -96,6 +97,7 @@ The dashboard updates itself in real time over Socket.IO (`server/src/realtime.j
 - **Uploads**: PDF/DOC/DOCX only, size limited (`MAX_RESUME_MB`). The extension, the MIME type and the actual file signature (magic bytes) must all agree. Files get random keys and are stored outside any public folder. They can only be streamed through `GET /api/applications/:id/resume`, which needs the `resumes:download` permission and is audit-logged.
 - **Input**: every body and query is validated with zod (unknown keys are stripped), `express-mongo-sanitize` blocks NoSQL operator injection, search terms are regex-escaped, and public forms have honeypots and rate limits.
 - **Headers**: Helmet with a strict CSP, `X-Robots-Tag: noindex` on the API and dashboard, and `no-store` on API responses.
+- **Dependencies**: `npm audit` is clean in `server/` and `client/` (zod 4, react-router 7). `server/package.json` has two `overrides`: `uuid ^11.1.1` (pulled in by exceljs 4.4, which still asks for a vulnerable uuid 8) and `minimatch ^11` for nodemon (dev only). Remove them once exceljs and nodemon ship fixed versions. Note for schema changes: zod 4 applies `.default()` values even inside `.partial()`, so update schemas must not carry defaults (see `roles.controller.js`).
 - **Audit log**: sign-ins and sign-outs, application views, status changes, resume downloads, exports, role/admin/settings changes, point adjustments and referral rejections.
 
 ### Permissions (assigned to Admins by the Super Admin)

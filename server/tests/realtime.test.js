@@ -111,3 +111,47 @@ test('changing an admin’s permissions disconnects their live session to re-che
   assert.equal(r.status, 200);
   assert.equal(await dropped, 'io server disconnect');
 });
+
+test('public website: anonymous live channel gets role/settings change signals – scope names only', async () => {
+  const pub = connect(`${base}/public`, { path: '/socket.io', transports: ['websocket'], reconnection: false });
+  sockets.push(pub);
+  await once(pub, 'ready');
+  const superCookie = await cookieFor('super@test.com');
+
+  // a role created in the dashboard
+  const gotRole = once(pub, 'public:changed');
+  const created = await request(app).post('/api/roles').set('Cookie', superCookie).send({ title: 'Sommelier', industry: 'restaurant' });
+  assert.equal(created.status, 201);
+  const evt = await gotRole;
+  assert.deepEqual(evt.scopes, ['roles']);
+  assert.deepEqual(Object.keys(evt).sort(), ['at', 'scopes'], 'no data besides scope names');
+
+  // switching a role off
+  const gotToggle = once(pub, 'public:changed');
+  await request(app).patch(`/api/roles/${created.body.role._id}/status`).set('Cookie', superCookie).send({ active: false });
+  assert.deepEqual((await gotToggle).scopes, ['roles']);
+
+  // site settings (e.g. pausing applications)
+  const gotConfig = once(pub, 'public:changed');
+  await request(app).put('/api/settings').set('Cookie', superCookie).send({ applications: { accepting: false } });
+  assert.deepEqual((await gotConfig).scopes, ['config']);
+  await request(app).put('/api/settings').set('Cookie', superCookie).send({ applications: { accepting: true } });
+
+  // nothing private reaches it: no candidate/staff events
+  const appNoise = never(pub, 'application:created');
+  const res = await request(app)
+    .post('/api/public/applications')
+    .field('fullName', 'Public Watcher')
+    .field('email', `watch.${Date.now()}@example.com`)
+    .field('mobile', '+919800011122')
+    .field('role', String(role._id))
+    .field('consent', 'true')
+    .attach('resume', PDF, { filename: 'cv.pdf', contentType: 'application/pdf' });
+  assert.equal(res.status, 201);
+  await appNoise;
+
+  // and the staff channel still refuses anonymous connections
+  const staff = open(null);
+  assert.equal((await once(staff, 'connect_error')).message, 'unauthorized');
+  await request(app).delete(`/api/roles/${created.body.role._id}`).set('Cookie', superCookie);
+});

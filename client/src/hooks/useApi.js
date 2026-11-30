@@ -12,18 +12,23 @@ export function useApi(url, params, { enabled = true } = {}) {
   const seq = useRef(0);
   const key = JSON.stringify(params || {});
 
-  const load = useCallback(async () => {
+  // `reload({ silent: true })` refreshes in the background (live updates): the current
+  // data stays on screen – no loading state – and errors keep the last good data.
+  const load = useCallback(async (opts) => {
     if (!enabled || !url) return;
+    const silent = opts?.silent === true;
     const id = ++seq.current;
-    setLoading(true);
-    setError(null);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await api.get(url, { params: JSON.parse(key) });
       if (id === seq.current) setData(res.data);
     } catch (err) {
-      if (id === seq.current) setError(errorMessage(err));
+      if (id === seq.current && !silent) setError(errorMessage(err));
     } finally {
-      if (id === seq.current) setLoading(false);
+      if (id === seq.current) setLoading(false); // newest request always ends the loading state
     }
   }, [url, key, enabled]);
 

@@ -3,6 +3,7 @@
  * soft surface background, sidebar with a "New" button and tonal pill navigation,
  * a wide pill search bar, and the page content in one large white rounded pane.
  */
+import useDashboardFont from '../hooks/useDashboardFont';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, Menu, Search, X, ExternalLink, KeyRound, Plus, HelpCircle, Settings as Cog, Briefcase, UserPlus, Globe } from 'lucide-react';
@@ -344,6 +345,7 @@ function DashboardShell() {
 }
 
 export default function DashboardLayout() {
+  useDashboardFont();
   return (
     <RealtimeProvider>
       <DashboardShell />

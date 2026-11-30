@@ -11,6 +11,7 @@ import Button from '../ui/Button';
 import { useToast } from '../../context/ToastContext';
 import { REFERRALS_ENABLED } from '../../lib/features';
 import SuccessDialog from './SuccessDialog';
+import { useLivePublic } from '../../lib/publicLive';
 
 const EMPTY = { fullName: '', email: '', mobile: '', role: '', position: '', referralCode: '', consent: false, website: '' };
 /** Role value for candidates whose role isn't listed – reveals the free-text field */
@@ -58,16 +59,22 @@ export default function ApplicationForm({ initialRole, initialRef, maxMb = 5, ac
   const [rolesLoading, setRolesLoading] = useState(true);
   const [rolesError, setRolesError] = useState('');
 
-  const loadRoles = () => {
-    setRolesLoading(true);
-    setRolesError('');
+  const loadRoles = (opts) => {
+    // live refreshes are silent: the dropdown stays usable and keeps the last good list on errors
+    const silent = opts?.silent === true;
+    if (!silent) {
+      setRolesLoading(true);
+      setRolesError('');
+    }
     api
       .get('/public/roles')
       .then((r) => setRoles(r.data.roles))
-      .catch((err) => setRolesError(errorMessage(err, 'Could not load roles')))
-      .finally(() => setRolesLoading(false));
+      .catch((err) => { if (!silent) setRolesError(errorMessage(err, 'Could not load roles')); })
+      .finally(() => { if (!silent) setRolesLoading(false); });
   };
-  useEffect(loadRoles, []);
+  useEffect(() => loadRoles(), []);
+  // roles added / edited / switched off in the dashboard show up here straight away
+  useLivePublic('roles', loadRoles);
 
   // External role selection (role chips on the page)
   useEffect(() => {
@@ -128,6 +135,11 @@ export default function ApplicationForm({ initialRole, initialRef, maxMb = 5, ac
       if (touched[key]) setErrors(validate(next, file, roles.find((r) => r._id === next.role)));
       return next;
     });
+    // a new role brings a fresh position field – don't flag it before the candidate has used it
+    if (key === 'role') {
+      setTouched((t) => ({ ...t, position: false }));
+      setErrors((e) => ({ ...e, position: undefined }));
+    }
   };
   const blur = (key) => () => {
     setTouched((t) => ({ ...t, [key]: true }));
@@ -278,6 +290,26 @@ export default function ApplicationForm({ initialRole, initialRef, maxMb = 5, ac
             </optgroup>
           )}
         </Select>
+
+        {/* Listed role with positions – pick one (optional: "Any position" if they're open to all) */}
+        <div className={cx('grid transition-all duration-500 ease-out', role?.positions?.length ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
+          <div className={cx(role?.positions?.length && 'overflow-visible', !role?.positions?.length && 'overflow-hidden')}>
+            {role?.positions?.length > 0 && (
+              <Select
+                key={role._id}
+                label="Position"
+                value={values.position}
+                onChange={set('position')}
+                onBlur={blur('position')}
+                error={shown('position')}
+                placeholder="Any position – I'm open to all"
+                hint={`${role.positions.length} position${role.positions.length === 1 ? '' : 's'} open for ${role.title}`}
+              >
+                {role.positions.map((p) => <option key={p} value={p}>{p}</option>)}
+              </Select>
+            )}
+          </div>
+        </div>
 
         {/* Free-text role/position – only for "Others", where it becomes required */}
         <div className={cx('grid transition-all duration-500 ease-out', values.role === OTHER_ROLE ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>

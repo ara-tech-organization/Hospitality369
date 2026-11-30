@@ -2,6 +2,7 @@
  * Team sign-in – modelled on Google's account sign-in (two-column card,
  * outlined fields with floating labels, pill buttons, footer links).
  */
+import useDashboardFont from '../../hooks/useDashboardFont';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ShieldCheck } from 'lucide-react';
@@ -43,6 +44,7 @@ function OutlinedField({ id, label, error, ...props }) {
 }
 
 export default function Login() {
+  useDashboardFont();
   const { user, loading, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
