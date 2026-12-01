@@ -1,6 +1,6 @@
 /**
  * Dashboard overview – a management briefing:
- * plain-English summary of the month, key numbers with 6-month sparklines, the hiring funnel with
+ * a glanceable strip of key numbers, the hiring funnel with
  * conversion between stages, what needs attention, applications vs hires by month, where candidates
  * come from, role performance and the latest applications.
  */
@@ -8,8 +8,8 @@ import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
-  ArrowRight, RefreshCw, Inbox, Users, Briefcase, MessageSquareText, FileSpreadsheet, TrendingUp, TrendingDown, Minus,
-  CheckCircle2, ChevronRight, Clock, Hourglass, Gift, Award, Timer, FileText, CalendarDays, Sparkles,
+  ArrowRight, RefreshCw, Inbox, Users, Briefcase, MessageSquareText, FileSpreadsheet,
+  CheckCircle2, ChevronRight, Clock, Hourglass, Gift, Award, Timer, FileText,
 } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
 import { useAuth } from '../../context/AuthContext';
@@ -29,7 +29,6 @@ const INDUSTRY = {
   other: { label: 'Other roles', color: '#9aa0a6' },
 };
 
-const daysText = (d) => (d < 1 ? 'under a day' : `${d} ${d === 1 ? 'day' : 'days'}`);
 
 function greeting() {
   const h = new Date().getHours();
@@ -53,42 +52,8 @@ function Panel({ title, subtitle, action, children, className }) {
   );
 }
 
-function Change({ value, suffix = 'vs same point last month', light }) {
-  if (value === null || value === undefined) return <span className={cx('text-[12px]', light ? 'text-navy-300' : 'text-[#5f6368]')}>No data last month</span>;
-  const Icon = value > 0 ? TrendingUp : value < 0 ? TrendingDown : Minus;
-  const tone = value > 0 ? (light ? 'text-emerald-300' : 'text-[#137333]') : value < 0 ? (light ? 'text-rose-300' : 'text-[#c5221f]') : (light ? 'text-navy-300' : 'text-[#5f6368]');
-  return (
-    <span className={cx('inline-flex items-center gap-1 text-[12px] font-medium', tone)}>
-      <Icon className="h-3.5 w-3.5" aria-hidden />{value > 0 ? '+' : ''}{value}% <span className={cx('font-normal', light ? 'text-navy-300' : 'text-[#5f6368]')}>{suffix}</span>
-    </span>
-  );
-}
 
-/** Tiny 6-month bar sparkline */
-function Spark({ values, color = '#e8730f' }) {
-  const max = Math.max(1, ...values);
-  return (
-    <div className="flex h-9 items-end gap-1" aria-hidden>
-      {values.map((v, i) => (
-        <span key={i} className="w-2.5 rounded-t-sm transition-all duration-700" style={{ height: `${Math.max(8, (v / max) * 100)}%`, background: i === values.length - 1 ? color : `${color}40` }} />
-      ))}
-    </div>
-  );
-}
 
-function Kpi({ icon: Icon, label, value, sub, spark, color, loading }) {
-  return (
-    <div className="group relative overflow-hidden rounded-3xl border border-[#e3e6ea] bg-white p-5 transition hover:shadow-[0_1px_3px_rgba(60,64,67,.3),0_4px_8px_3px_rgba(60,64,67,.15)]">
-      <div className="flex items-start justify-between gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-2xl" style={{ background: `${color}14`, color }}><Icon className="h-5 w-5" aria-hidden /></span>
-        {spark && <Spark values={spark} color={color} />}
-      </div>
-      <p className="mt-4 text-[13px] font-medium text-[#444746]">{label}</p>
-      {loading ? <Skeleton className="mt-2 h-9 w-24" /> : <p className="mt-1 text-[34px] font-normal leading-none tracking-tight text-[#1f1f1f] tabular-nums">{value}</p>}
-      <div className="mt-2 min-h-[18px]">{!loading && sub}</div>
-    </div>
-  );
-}
 
 function ChartTip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
@@ -130,109 +95,73 @@ export default function Overview() {
     can(P.ROLES_MANAGE) && m?.idleRoles.count > 0 && { n: m.idleRoles.count, label: 'live roles with no applicants in 30 days', hint: m.idleRoles.titles.join(', '), to: '/admin/roles', icon: Clock, tone: 'bg-[#f1f3f4] text-[#444746]' },
   ].filter(Boolean);
 
-  const sparkApps = m?.months.map((x) => x.applications) || [];
-  const sparkHires = m?.months.map((x) => x.hires) || [];
   const chartData = (m?.months || []).map((x) => ({ name: `${MONTHS[x.month - 1]} ${String(x.year).slice(2)}`, Applications: x.applications, Hires: x.hires }));
   const industryTotal = (m?.byIndustry || []).reduce((a, b) => a + b.count, 0);
   const RefBox = can(P.REFERRALS_MANAGE) ? Link : 'div';
   const maxRole = Math.max(1, ...(data?.byRole || []).map((x) => x.count));
 
-  // plain-English briefing. In the first days of a month a "% vs last month" is meaningless, so recap last month instead.
+  // first days of a month: compare with last month's total instead of a meaningless "%"
   const early = new Date().getDate() <= 3;
   const prev = m?.months[4];
-  const prevName = prev ? MONTH_NAMES[prev.month - 1] : '';
-  const plural = (n, one, many) => `${formatNumber(n)} ${n === 1 ? one : many}`;
-  const B = ({ children, className }) => <b className={cx('font-semibold text-navy-950', className)}>{children}</b>;
-  const briefing = m && s ? [
-    early ? (
-      <>
-        {monthName} has just started – <B>{plural(m.applications.thisMonth, 'application', 'applications')}</B> so far.
-        {' '}{prevName} closed with <B>{plural(prev.applications, 'application', 'applications')}</B> and <B>{plural(prev.hires, 'hire', 'hires')}</B>.
-      </>
-    ) : (
-      <>
-        <B>{plural(m.applications.thisMonth, 'application', 'applications')}</B> so far in {monthName}
-        {m.applications.change === null ? '.' : m.applications.change === 0 ? ' – level with last month.' : <> – <B className={m.applications.change > 0 ? '!text-[#137333]' : '!text-[#c5221f]'}>{m.applications.change > 0 ? 'up' : 'down'} {Math.abs(m.applications.change)}%</B> on the same point last month.</>}
-      </>
-    ),
-    <>
-      <B>{plural(m.hires.thisMonth, 'person', 'people')}</B> hired this month
-      {m.timeToHire ? <>, taking <B>{daysText(m.timeToHire.days)}</B> on average from application to hire.</> : '.'}
-    </>,
-    m.stale.count > 0
-      ? <><B className="!text-[#c5221f]">{plural(m.stale.count, 'new application has', 'new applications have')}</B> waited more than {m.stale.days} days for a first look.</>
-      : <>No application has waited more than {m.stale.days} days – the team is on top of new resumes.</>,
-  ] : [];
-
+  const prevShort = prev ? MONTHS[prev.month - 1] : '';
+  const trendTag = (change, prevValue) => {
+    if (!m) return null;
+    if (early) return { text: `${prevShort} ${formatNumber(prevValue)}`, tone: 'bg-[#f1f3f4] text-[#444746]' };
+    if (change === null || change === undefined) return null;
+    return { text: `${change > 0 ? '▲' : change < 0 ? '▼' : '•'} ${Math.abs(change)}%`, tone: change > 0 ? 'bg-[#e6f4ea] text-[#137333]' : change < 0 ? 'bg-[#fce8e6] text-[#c5221f]' : 'bg-[#f1f3f4] text-[#444746]' };
+  };
   const inProgress = ['reviewing', 'shortlisted', 'interview', 'offered'].reduce((a, k) => a + (byStatus[k] || 0), 0);
-  const glance = [
-    { label: 'All applications', value: s?.total, hint: s ? `${formatNumber(s.candidates)} candidates` : '', icon: FileText, color: '#0b57d0', to: can(P.CANDIDATES_VIEW) && '/admin/candidates' },
-    { label: 'Hired so far', value: s?.hired, hint: m ? `${m.hireRate}% hire rate` : '', icon: Award, color: '#137333', to: can(P.CANDIDATES_VIEW) && '/admin/candidates?status=hired' },
-    { label: 'In progress', value: s ? inProgress : undefined, hint: 'reviewing → offered', icon: Briefcase, color: '#8430ce', to: can(P.CANDIDATES_VIEW) && '/admin/candidates' },
-    { label: 'Waiting for review', value: byStatus.new, hint: m?.stale.count ? `${m.stale.count} over ${m.stale.days} days` : 'none overdue', icon: Hourglass, color: m?.stale.count ? '#c5221f' : '#b06000', to: can(P.CANDIDATES_VIEW) && '/admin/candidates?status=new' },
-    { label: 'Live roles', value: s?.activeRoles, hint: s ? `of ${s.totalRoles} roles` : '', icon: Inbox, color: '#e8730f', to: can(P.ROLES_MANAGE) && '/admin/roles' },
-    { label: 'New enquiries', value: s?.newEnquiries, hint: 'messages to answer', icon: MessageSquareText, color: '#1967d2', to: can(P.ENQUIRIES_VIEW) && '/admin/enquiries' },
+  const tiles = [
+    { label: `Applications · ${monthName.slice(0, 3)}`, value: m && formatNumber(m.applications.thisMonth), tag: trendTag(m?.applications.change, prev?.applications), icon: FileText, color: '#0b57d0', to: can(P.CANDIDATES_VIEW) && '/admin/candidates' },
+    { label: `Hires · ${monthName.slice(0, 3)}`, value: m && formatNumber(m.hires.thisMonth), tag: trendTag(m?.hires.change, prev?.hires), icon: Award, color: '#137333', to: can(P.CANDIDATES_VIEW) && '/admin/candidates?status=hired' },
+    { label: 'To review', value: s && formatNumber(byStatus.new || 0), tag: m?.stale.count ? { text: `${m.stale.count} late`, tone: 'bg-[#fce8e6] text-[#c5221f]' } : null, icon: Hourglass, color: '#b06000', to: can(P.CANDIDATES_VIEW) && '/admin/candidates?status=new' },
+    { label: 'In progress', value: s && formatNumber(inProgress), icon: Briefcase, color: '#8430ce', to: can(P.CANDIDATES_VIEW) && '/admin/candidates' },
+    { label: 'Time to hire', value: m && (m.timeToHire ? (m.timeToHire.days < 1 ? '<1 d' : `${m.timeToHire.days} d`) : '–'), tag: m ? { text: `${m.hireRate}% hired`, tone: 'bg-[#f1f3f4] text-[#444746]' } : null, icon: Timer, color: '#e8730f' },
+    { label: 'Enquiries', value: s && formatNumber(s.newEnquiries), tag: s?.newEnquiries ? { text: 'new', tone: 'bg-[#e8f0fe] text-[#1967d2]' } : null, icon: MessageSquareText, color: '#1967d2', to: can(P.ENQUIRIES_VIEW) && '/admin/enquiries' },
   ];
+  const actions = [
+    can(P.CANDIDATES_VIEW) && ['/admin/candidates', Users, 'Candidates'],
+    can(P.ROLES_MANAGE) && ['/admin/roles?new=1', Briefcase, 'Add role'],
+    can(P.CANDIDATES_EXPORT) && ['/admin/candidates', FileSpreadsheet, 'Export'],
+    can(P.REFERRALS_MANAGE) && ['/admin/referrals', Gift, 'Referrals'],
+  ].filter(Boolean);
 
   return (
     <div className="space-y-5">
-      {/* ================= briefing (light) ================= */}
-      <section className="relative isolate overflow-hidden rounded-[28px] border border-[#e3e6ea] bg-white p-6 sm:p-7">
-        <div className="absolute -right-24 -top-32 -z-10 h-80 w-80 rounded-full bg-brand-100/70 blur-[90px]" aria-hidden />
-        <div className="absolute -bottom-32 left-1/3 -z-10 h-72 w-72 rounded-full bg-[#d3e3fd]/60 blur-[90px]" aria-hidden />
-        <div className="grid gap-7 xl:grid-cols-[1fr_minmax(0,560px)] xl:items-center">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f1f3f4] px-3 py-1 text-[12px] font-medium text-navy-700">
-                <CalendarDays className="h-3.5 w-3.5" aria-hidden />{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
-              </span>
-              <button type="button" onClick={reload} disabled={loading} className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[12px] font-medium text-brand-700 hover:bg-brand-50" aria-label="Refresh">
-                <RefreshCw className={cx('h-3.5 w-3.5', loading && data && 'animate-spin')} aria-hidden /> Refresh
-              </button>
-            </div>
-            <h1 className="mt-3 text-[28px] font-normal leading-tight text-[#1f1f1f] sm:text-[32px]">{greeting()}, {user.name.split(' ')[0]}</h1>
-            <p className="mt-1 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[.14em] text-brand-600"><Sparkles className="h-3.5 w-3.5" aria-hidden /> Today&apos;s hiring briefing</p>
-            {m ? (
-              <ul className="mt-3 space-y-1.5 text-[15px] leading-relaxed text-[#444746]">
-                {briefing.map((line, i) => <li key={i} className="flex gap-3"><span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" aria-hidden /><span>{line}</span></li>)}
-              </ul>
-            ) : <div className="mt-3 space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-full max-w-lg" />)}</div>}
-            <div className="mt-5 flex flex-wrap gap-2">
-              {can(P.CANDIDATES_VIEW) && <Link to="/admin/candidates" className="inline-flex h-9 items-center gap-2 rounded-full bg-navy-950 px-4 text-sm font-medium text-white hover:bg-navy-800"><Users className="h-4 w-4" aria-hidden />Candidates</Link>}
-              {can(P.ROLES_MANAGE) && <Link to="/admin/roles?new=1" className="inline-flex h-9 items-center gap-2 rounded-full border border-[#c4c7c5] bg-white px-4 text-sm font-medium text-[#1f1f1f] hover:bg-[#f1f3f4]"><Briefcase className="h-4 w-4 text-brand-600" aria-hidden />Add a role</Link>}
-              {can(P.CANDIDATES_EXPORT) && <Link to="/admin/candidates" className="inline-flex h-9 items-center gap-2 rounded-full border border-[#c4c7c5] bg-white px-4 text-sm font-medium text-[#1f1f1f] hover:bg-[#f1f3f4]"><FileSpreadsheet className="h-4 w-4 text-brand-600" aria-hidden />Export report</Link>}
-              {can(P.REFERRALS_MANAGE) && <Link to="/admin/referrals" className="inline-flex h-9 items-center gap-2 rounded-full border border-[#c4c7c5] bg-white px-4 text-sm font-medium text-[#1f1f1f] hover:bg-[#f1f3f4]"><Gift className="h-4 w-4 text-brand-600" aria-hidden />Refer &amp; Earn</Link>}
-            </div>
+      {/* ================= header + key numbers (glance, don't read) ================= */}
+      <section className="rounded-[24px] border border-[#e3e6ea] bg-gradient-to-br from-white via-white to-[#fef4ea] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-[22px] font-normal text-[#1f1f1f]">{greeting()}, {user.name.split(' ')[0]}</h1>
+            <span className="text-[13px] text-[#5f6368]">{new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
           </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {actions.map(([to, Icon, label], i) => (
+              <Link key={label} to={to} className={cx('inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition', i === 0 ? 'bg-navy-950 text-white hover:bg-navy-800' : 'border border-[#dadce0] bg-white text-[#1f1f1f] hover:bg-[#f1f3f4]')}>
+                <Icon className={cx('h-3.5 w-3.5', i !== 0 && 'text-brand-600')} aria-hidden />{label}
+              </Link>
+            ))}
+            <button type="button" onClick={reload} disabled={loading} className="flex h-8 w-8 items-center justify-center rounded-full text-[#5f6368] hover:bg-[#f1f3f4]" aria-label="Refresh" title="Refresh">
+              <RefreshCw className={cx('h-4 w-4', loading && data && 'animate-spin')} aria-hidden />
+            </button>
+          </div>
+        </div>
 
-          {/* at a glance – the main figures */}
-          <div>
-            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[.12em] text-[#5f6368]">At a glance</p>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {glance.map(({ label, value, hint, icon: Icon, color, to }) => {
-                const Tag = to ? Link : 'div';
-                return (
-                  <Tag key={label} {...(to ? { to } : {})} className={cx('rounded-2xl bg-[#f8fafd] p-3.5 ring-1 ring-[#e3e6ea] transition', to && 'hover:bg-white hover:shadow-[0_1px_3px_rgba(60,64,67,.3),0_4px_8px_3px_rgba(60,64,67,.15)]')}>
-                    <p className="flex items-center gap-1.5 text-[12px] font-medium text-[#444746]"><Icon className="h-3.5 w-3.5" style={{ color }} aria-hidden />{label}</p>
-                    {value === undefined ? <Skeleton className="mt-2 h-7 w-12" /> : <p className="mt-1 text-[26px] font-normal leading-tight tabular-nums text-[#1f1f1f]">{formatNumber(value || 0)}</p>}
-                    <p className="truncate text-[11px] text-[#5f6368]">{hint}</p>
-                  </Tag>
-                );
-              })}
-            </div>
-          </div>
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+          {tiles.map(({ label, value, tag, icon: Icon, color, to }) => {
+            const Tag = to ? Link : 'div';
+            return (
+              <Tag key={label} {...(to ? { to } : {})} className={cx('rounded-2xl bg-white p-4 ring-1 ring-[#e3e6ea] transition', to && 'hover:shadow-[0_1px_3px_rgba(60,64,67,.3),0_4px_8px_3px_rgba(60,64,67,.15)]')}>
+                <p className="flex items-center gap-1.5 text-[12px] font-medium text-[#5f6368]"><Icon className="h-4 w-4" style={{ color }} aria-hidden />{label}</p>
+                {value === undefined || value === null || value === false ? <Skeleton className="mt-2 h-8 w-12" /> : <p className="mt-2 whitespace-nowrap text-[30px] font-normal leading-none tabular-nums text-[#1f1f1f]">{value}</p>}
+                <p className="mt-2 h-5">{tag && <span className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold', tag.tone)}>{tag.text}</span>}</p>
+              </Tag>
+            );
+          })}
         </div>
       </section>
 
       {error && <Alert>{error}</Alert>}
-
-      {/* ================= key numbers ================= */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={FileText} color="#0b57d0" label={`Applications in ${monthName || 'this month'}`} value={m ? formatNumber(m.applications.thisMonth) : ''} sub={m && (early ? <span className="text-[12px] text-[#5f6368]">{prevName}: {formatNumber(prev.applications)} in total</span> : <Change value={m.applications.change} />)} spark={sparkApps} loading={!m} />
-        <Kpi icon={Award} color="#137333" label={`Hires in ${monthName || 'this month'}`} value={m ? formatNumber(m.hires.thisMonth) : ''} sub={m && (early ? <span className="text-[12px] text-[#5f6368]">{prevName}: {formatNumber(prev.hires)} in total</span> : <Change value={m.hires.change} />)} spark={sparkHires} loading={!m} />
-        <Kpi icon={Timer} color="#8430ce" label="Average time to hire" value={m?.timeToHire ? (m.timeToHire.days < 1 ? '< 1 d' : `${m.timeToHire.days} d`) : '–'} sub={m && <span className="text-[12px] text-[#5f6368]">{m.timeToHire ? `from application to hire · last ${m.timeToHire.hires} hires` : 'No hires in the last 6 months'}</span>} loading={!m} />
-        <Kpi icon={Inbox} color="#e8730f" label="This week" value={s ? formatNumber(s.thisWeek) : ''} sub={s && <Change value={s.lastWeek ? Math.round(((s.thisWeek - s.lastWeek) / s.lastWeek) * 100) : null} suffix="vs last week" />} loading={!s} />
-      </div>
 
       {/* ================= funnel + attention ================= */}
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
