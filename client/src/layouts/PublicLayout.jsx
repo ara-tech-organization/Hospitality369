@@ -5,7 +5,7 @@ import Footer from '../components/layout/Footer';
 import { ScrollProgress } from '../components/motion';
 
 /** Pages with a dark hero get a transparent navbar until scrolled */
-const DARK_HERO = ['/referrals'];
+const DARK_HERO = [];
 
 export default function PublicLayout() {
   const { pathname, hash } = useLocation();

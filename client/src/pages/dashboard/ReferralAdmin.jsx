@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Gift, Users, FileText, Star, Crown, IndianRupee, Search, Ban, RotateCcw, XCircle, ArrowUp, ArrowDown, ArrowUpDown,
+  Gift, Users, Search, Ban, RotateCcw, XCircle, ArrowUp, ArrowDown, ArrowUpDown,
   Calculator, PencilLine, Trash2, UserRound, CalendarDays,
 } from 'lucide-react';
 import { useApi, useDebounced } from '../../hooks/useApi';
@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext';
 import api, { errorMessage, fieldErrors } from '../../lib/api';
 import { REJECTION_REASONS, STATUSES, STATUS_MAP } from '../../lib/constants';
 import { formatDate, formatINR, formatNumber, initials, cx } from '../../lib/format';
-import { PageHeader, StatCard, Pagination } from '../../components/ui/Data';
+import { Pagination } from '../../components/ui/Data';
 import { Input, Select } from '../../components/ui/Form';
 import { Alert, Badge, EmptyState, Skeleton, StatusBadge } from '../../components/ui/Feedback';
 import { Modal, Drawer, ConfirmDialog } from '../../components/ui/Overlay';
@@ -17,7 +17,6 @@ import Button from '../../components/ui/Button';
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const pctText = (p) => `${formatNumber(p)}%`;
-const share = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}% of resumes` : '—');
 /** '75,000' / '₹ 75000' → 75000; '' → '' */
 const num = (v) => { const t = String(v ?? '').replace(/[,\s₹%]/g, ''); return t === '' ? '' : Number(t); };
 const stageLabel = (s) => (s === 'all' ? 'All stages' : STATUS_MAP[s]?.label || s);
@@ -89,7 +88,22 @@ function CommissionModal({ referrer, year, month, stage, count, entry, onClose, 
 
 /* ------------------------------- referrer detail (right side) ------------------------------- */
 
-function ReferrerDetail({ id, year, month, stage, setStage, tick, onChanged, onOpen, onBlock }) {
+const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['name', 'Candidate name A–Z']];
+
+/** Group resumes under month headings (keeps the current order) */
+function byMonth(list) {
+  const groups = [];
+  for (const x of list) {
+    const d = new Date(x.createdAt);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    let g = groups[groups.length - 1];
+    if (!g || g.key !== key) { g = { key, label: `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`, items: [] }; groups.push(g); }
+    g.items.push(x);
+  }
+  return groups;
+}
+
+function ReferrerDetail({ id, year, month, setMonth, stage, setStage, tick, onChanged, onOpen, onBlock }) {
   const toast = useToast();
   const [sort, setSort] = useState('newest');
   const { data, loading, error, reload } = useApi(`/referrals/referrers/${id}/resumes`, { year, month, stage, sort });
@@ -104,6 +118,8 @@ function ReferrerDetail({ id, year, month, stage, setStage, tick, onChanged, onO
   const entry = data.entry;
   const counts = data.stageCounts;
   const period = month ? `${MONTH_NAMES[month - 1]} ${year}` : `${year}`;
+  const yearCount = data.monthCounts.reduce((a, b) => a + b, 0);
+  const groups = sort === 'name' ? [{ key: 'all', label: null, items: data.resumes }] : byMonth(data.resumes);
 
   const remove = async () => {
     setRemoving(true);
@@ -122,46 +138,42 @@ function ReferrerDetail({ id, year, month, stage, setStage, tick, onChanged, onO
   return (
     <div className={cx('min-w-0', loading && 'opacity-70 transition-opacity')}>
       {/* who */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e3e6ea] px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4 pt-5">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#d3e3fd] text-sm font-semibold text-[#041e49]">{initials(r.name)}</span>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-sm font-semibold text-white">{initials(r.name)}</span>
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[17px] font-medium text-navy-950">{r.name}{!r.active && <Badge tone="red">Suspended</Badge>}</p>
+            <p className="flex items-center gap-2 text-[18px] font-medium text-navy-950">{r.name}{!r.active && <Badge tone="red">Suspended</Badge>}</p>
             <p className="truncate text-xs text-navy-500"><span className="font-mono">{r.code}</span>{r.mobile ? ` · ${r.mobile}` : ''} · {r.email}</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" icon={UserRound} onClick={() => onOpen(id)}>Details</Button>
+        <Button variant="outline" size="sm" icon={UserRound} onClick={() => onOpen(id)}>Month-by-month</Button>
       </div>
 
-      {/* interview stage filter with counts */}
-      <div className="border-b border-[#e3e6ea] px-5 py-4">
-        <p className="mb-2.5 text-xs font-medium uppercase tracking-wider text-navy-500">Interview stage · {period}</p>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Interview stage">
-          {[{ value: 'all', label: 'All' }, ...STATUSES].map((s) => {
-            const on = stage === s.value;
-            const n = counts[s.value] || 0;
-            return (
-              <button key={s.value} type="button" role="tab" aria-selected={on} onClick={() => setStage(s.value)}
-                className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition',
-                  on ? 'bg-[#0b57d0] text-white' : n ? 'bg-white text-navy-800 ring-1 ring-[#dadce0] hover:bg-[#f1f3f4]' : 'bg-white text-navy-300 ring-1 ring-[#eceef1]')}>
-                {s.label}
-                <span className={cx('min-w-[1.25rem] rounded-full px-1.5 text-center text-[11px] tabular-nums', on ? 'bg-white/20' : 'bg-[#f1f3f4] text-navy-600')}>{n}</span>
-              </button>
-            );
-          })}
-        </div>
+      {/* aligned filters */}
+      <div className="grid gap-3 border-y border-[#e3e6ea] bg-[#f8fafd] px-5 py-4 sm:grid-cols-3">
+        <Select label="Month" size="sm" value={String(month)} onChange={(e) => setMonth(Number(e.target.value))}>
+          <option value="0">{`All of ${year} (${yearCount})`}</option>
+          {MONTH_NAMES.map((n, i) => <option key={n} value={String(i + 1)}>{`${n} (${data.monthCounts[i]})`}</option>)}
+        </Select>
+        <Select label="Interview stage" size="sm" value={stage} onChange={(e) => setStage(e.target.value)}>
+          <option value="all">{`All stages (${counts.all || 0})`}</option>
+          {STATUSES.map((s) => <option key={s.value} value={s.value}>{`${s.label} (${counts[s.value] || 0})`}</option>)}
+        </Select>
+        <Select label="Sort by" size="sm" value={sort} onChange={(e) => setSort(e.target.value)}>
+          {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </Select>
       </div>
 
       {/* count + commission */}
-      <div className="grid gap-4 border-b border-[#e3e6ea] p-5 md:grid-cols-[200px_1fr]">
+      <div className="grid gap-4 p-5 md:grid-cols-[210px_1fr]">
         <div className="rounded-2xl bg-[#e8f0fe] p-4">
-          <p className="text-xs text-[#0b57d0]">{stageLabel(stage)}</p>
-          <p className="mt-1 text-[40px] font-normal leading-none text-[#041e49] tabular-nums">{data.count}</p>
-          <p className="mt-1 text-xs text-navy-600">{data.count === 1 ? 'resume' : 'resumes'} in {period}</p>
+          <p className="text-xs font-medium text-[#0b57d0]">{stageLabel(stage)}</p>
+          <p className="mt-1 text-[42px] font-normal leading-none text-[#041e49] tabular-nums">{data.count}</p>
+          <p className="mt-1 text-xs text-navy-600">{data.count === 1 ? 'referral' : 'referrals'} in {period}</p>
         </div>
         <div className="rounded-2xl border border-[#e3e6ea] p-4">
           {!month ? (
-            <div className="flex h-full items-center gap-3 text-sm text-navy-500"><CalendarDays className="h-5 w-5 shrink-0 text-navy-400" aria-hidden /> Pick a month above to work out this referrer&apos;s commission.</div>
+            <div className="flex h-full items-center gap-3 text-sm text-navy-500"><CalendarDays className="h-5 w-5 shrink-0 text-navy-400" aria-hidden /> Choose a month to work out this referrer&apos;s commission.</div>
           ) : entry ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -187,35 +199,41 @@ function ReferrerDetail({ id, year, month, stage, setStage, tick, onChanged, onO
         </div>
       </div>
 
-      {/* the resumes */}
-      <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
-        <p className="text-sm font-medium text-navy-900">Resumes{stage !== 'all' ? ` · ${stageLabel(stage)}` : ''}</p>
-        <Select size="sm" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort resumes" className="w-40">
-          <option value="newest">Newest first</option>
-          <option value="oldest">Oldest first</option>
-          <option value="name">Name A–Z</option>
-        </Select>
-      </div>
-      {data.resumes.length ? (
-        <div className="overflow-x-auto">
-          <table className="table-base w-full">
-            <thead><tr><th>Candidate</th><th>Role</th><th>Received</th><th>Interview stage</th><th className="text-right"><span className="sr-only">Action</span></th></tr></thead>
-            <tbody>
-              {data.resumes.map((x) => (
-                <tr key={x._id}>
-                  <td><span className="block font-medium text-navy-900">{x.candidateName}</span><span className="text-xs text-navy-400">{x.candidateEmail}</span></td>
-                  <td className="max-w-[220px] truncate">{x.application?.position || x.application?.roleTitle || '—'}</td>
-                  <td className="tabular-nums">{formatDate(x.createdAt)}</td>
-                  <td>{x.application ? <StatusBadge status={x.application.status} /> : <Badge>Deleted</Badge>}</td>
-                  <td className="text-right"><Button variant="danger-ghost" size="xs" icon={XCircle} onClick={() => onBlock({ ...x, referrer: r })}>Block</Button></td>
-                </tr>
+      {/* the referrals, grouped by month */}
+      <div className="border-t border-[#e3e6ea]">
+        <p className="px-5 pb-1 pt-4 text-sm font-medium text-navy-900">Referrals by {r.name.split(' ')[0]}{stage !== 'all' ? ` · ${stageLabel(stage)}` : ''}</p>
+        {data.resumes.length ? (
+          <div className="overflow-x-auto">
+            <table className="table-base w-full">
+              <thead><tr><th>Candidate</th><th>Role</th><th>Received</th><th>Interview stage</th><th className="text-right"><span className="sr-only">Action</span></th></tr></thead>
+              {groups.map((g) => (
+                <tbody key={g.key}>
+                  {g.label && (
+                    <tr className="!bg-transparent">
+                      <td colSpan={5} className="!border-t-0 !pb-1 !pt-4">
+                        <span className="inline-flex items-center gap-2 rounded-full bg-[#f1f3f4] px-3 py-1 text-[12px] font-medium text-navy-700">
+                          <CalendarDays className="h-3.5 w-3.5" aria-hidden />{g.label}<span className="text-navy-400">· {g.items.length}</span>
+                        </span>
+                      </td>
+                    </tr>
+                  )}
+                  {g.items.map((x) => (
+                    <tr key={x._id}>
+                      <td><span className="block font-medium text-navy-900">{x.candidateName}</span><span className="text-xs text-navy-400">{x.candidateEmail}</span></td>
+                      <td className="max-w-[220px] truncate">{x.application?.position || x.application?.roleTitle || '—'}</td>
+                      <td className="tabular-nums">{formatDate(x.createdAt)}</td>
+                      <td>{x.application ? <StatusBadge status={x.application.status} /> : <Badge>Deleted</Badge>}</td>
+                      <td className="text-right"><Button variant="danger-ghost" size="xs" icon={XCircle} onClick={() => onBlock({ ...x, referrer: r })}>Block</Button></td>
+                    </tr>
+                  ))}
+                </tbody>
               ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="px-5 pb-6 pt-2 text-sm text-navy-400">No {stage === 'all' ? '' : `${stageLabel(stage).toLowerCase()} `}resumes from {r.name.split(' ')[0]} in {period}.</p>
-      )}
+            </table>
+          </div>
+        ) : (
+          <p className="px-5 pb-6 pt-2 text-sm text-navy-400">No {stage === 'all' ? '' : `${stageLabel(stage).toLowerCase()} `}referrals from {r.name.split(' ')[0]} in {period}.</p>
+        )}
+      </div>
       {data.blocked.length > 0 && (
         <p className="border-t border-[#e3e6ea] px-5 py-3 text-xs text-navy-500">
           Not counted: {data.blocked.map((b) => `${b.candidateName} (${REJECTION_REASONS[b.rejectionReason] || 'blocked'})`).join(', ')}
@@ -335,7 +353,7 @@ export default function ReferralAdmin() {
   const period = month ? `${MONTH_NAMES[month - 1]} ${year}` : `${year}`;
   const people = picker.data?.items || [];
 
-  // keep a referrer selected: the first one with resumes for these filters
+  // keep a referrer selected: the first one with referrals for these filters
   useEffect(() => {
     if (!picker.data) return;
     if (!selected || !people.some((p) => p._id === selected)) setSelected(people.find((p) => p.count > 0)?._id || people[0]?._id || null);
@@ -346,6 +364,7 @@ export default function ReferralAdmin() {
     picker.reload({ silent: true });
     setTick((n) => n + 1);
   };
+  const pickMonth = (m) => { setMonth(m); setPage(1); };
 
   const onSort = (k) => {
     if (sort === k) setDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -358,6 +377,7 @@ export default function ReferralAdmin() {
     setPage(1);
     setSearch('');
   };
+  const openReferrer = (rid) => { setSelected(rid); setTab('referrals'); setSearch(''); };
 
   const toggleMember = async (r) => {
     try {
@@ -388,45 +408,53 @@ export default function ReferralAdmin() {
 
   return (
     <>
-      <PageHeader
-        title="Refer & Earn"
-        description="Pick a referrer, filter their resumes by month and interview stage, then work out their commission."
-        actions={
-          <Select size="sm" value={String(year)} onChange={(e) => { setYear(Number(e.target.value)); setPage(1); }} aria-label="Year" className="w-28">
-            {years.map((y) => <option key={y} value={String(y)}>{y}</option>)}
-          </Select>
-        }
-      />
+      {/* ================= compact summary: title + figures, then year + month pills ================= */}
+      <section className="rounded-2xl border border-[#e3e6ea] bg-white px-5 py-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <h1 className="flex items-center gap-2.5 text-[20px] font-normal text-navy-950">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Gift className="h-4 w-4" aria-hidden /></span>
+            Refer &amp; Earn <span className="text-navy-400">·</span> <span className="text-navy-600">{period}</span>
+          </h1>
+          <dl className="flex flex-wrap items-center divide-x divide-[#e3e6ea]">
+            {[
+              ['Referrals', t ? formatNumber(t.resumes) : '–'],
+              ['Shortlisted', t ? formatNumber(t.shortlisted) : '–'],
+              ['Hired', t ? formatNumber(t.hired) : '–'],
+              ['Commission', t ? formatINR(t.commission) : '–'],
+            ].map(([l, v]) => (
+              <div key={l} className="flex items-baseline gap-1.5 px-4 first:pl-0 last:pr-0">
+                <dt className="text-[12px] text-navy-500">{l}</dt>
+                <dd className={cx('text-[17px] font-medium tabular-nums', l === 'Commission' ? 'text-[#137333]' : 'text-navy-950')}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
 
-      {/* month filter */}
-      <div className="no-scrollbar -mx-1 mb-6 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Month">
-        <button type="button" role="tab" aria-selected={month === 0} onClick={() => { setMonth(0); setPage(1); }}
-          className={cx('shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition', month === 0 ? 'bg-[#0b57d0] text-white' : 'bg-white text-navy-700 ring-1 ring-[#dadce0] hover:bg-[#f1f3f4]')}>
-          All {year}
-        </button>
-        {MONTHS.map((m, i) => {
-          const on = month === i + 1;
-          const n = monthCounts[i]?.resumes || 0;
-          const future = year === thisYear && i > new Date().getMonth();
-          return (
-            <button key={m} type="button" role="tab" aria-selected={on} disabled={future} onClick={() => { setMonth(i + 1); setPage(1); }}
-              className={cx('flex shrink-0 flex-col items-center rounded-2xl px-3.5 py-1.5 text-[12px] font-semibold leading-tight transition disabled:opacity-35',
-                on ? 'bg-[#0b57d0] text-white' : 'bg-white text-navy-700 ring-1 ring-[#dadce0] hover:bg-[#f1f3f4]')}>
-              {m}
-              <span className={cx('text-[11px] font-normal tabular-nums', on ? 'text-white/80' : 'text-navy-400')}>{n} {n === 1 ? 'resume' : 'resumes'}</span>
-            </button>
-          );
-        })}
-      </div>
+        <div className="mt-3 flex items-center gap-2">
+          <div className="w-[118px] shrink-0">
+            <Select size="sm" value={String(year)} onChange={(e) => { setYear(Number(e.target.value)); setPage(1); }} aria-label="Year">
+              {years.map((y) => <option key={y} value={String(y)}>{y}</option>)}
+            </Select>
+          </div>
+          <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="tablist" aria-label="Month">
+            {[{ m: 0, label: 'All', n: monthCounts.reduce((a, b) => a + b.resumes, 0) }, ...MONTHS.map((label, i) => ({ m: i + 1, label, n: monthCounts[i]?.resumes || 0 }))].map(({ m, label, n }) => {
+              const on = month === m;
+              const future = m > 0 && year === thisYear && m - 1 > new Date().getMonth();
+              return (
+                <button key={label} type="button" role="tab" aria-selected={on} disabled={future} onClick={() => pickMonth(m)}
+                  aria-label={m ? `${MONTH_NAMES[m - 1]}: ${n} referrals` : `All of ${year}: ${n} referrals`}
+                  className={cx('flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition disabled:opacity-35',
+                    on ? 'bg-navy-950 text-white' : 'bg-[#f1f3f4] text-navy-700 hover:bg-[#e8eaed]')}>
+                  {label}
+                  {n > 0 && <span className={cx('rounded-full px-1.5 text-[11px] tabular-nums', on ? 'bg-brand-500 text-white' : 'bg-white text-navy-600')}>{n}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Resumes referred" value={t?.resumes} icon={FileText} loading={!t} hint={t ? `${period}${t.blocked ? ` · ${t.blocked} blocked` : ''}` : ''} />
-        <StatCard label="Shortlisted" value={t?.shortlisted} icon={Star} accent="brand" loading={!t} hint={t ? share(t.shortlisted, t.resumes) : ''} />
-        <StatCard label="Hired" value={t?.hired} icon={Crown} accent="sage" loading={!t} hint={t ? share(t.hired, t.resumes) : ''} />
-        <StatCard label="Commission" value={t ? formatINR(t.commission) : ''} icon={IndianRupee} accent="sage" loading={!t} hint={t ? `on ${formatINR(t.amount)} total amount` : ''} />
-      </div>
-
-      <div className="card mt-6 overflow-hidden">
+      <div className="card mt-5 overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[#e3e6ea] p-4 lg:flex-row lg:items-center">
           <div className="inline-flex shrink-0 self-start rounded-full bg-[#f1f3f4] p-1" role="tablist" aria-label="View">
             {[['referrals', 'Referrals'], ['members', `Referrers${t ? ` (${t.members})` : ''}`]].map(([k, l]) => (
@@ -434,17 +462,17 @@ export default function ReferralAdmin() {
             ))}
           </div>
           {tab === 'members' && (
-            <>
-              <Input className="flex-1" size="sm" icon={Search} placeholder="Search name, email, phone or code…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search" />
-              <Select size="sm" value={activity} onChange={(e) => { setActivity(e.target.value); setPage(1); }} placeholder="All referrers" aria-label="Filter referrers" className="lg:w-52">
-                <option value="active">Referred in {month ? MONTHS[month - 1] : year}</option>
+            <div className="grid flex-1 gap-3 sm:grid-cols-[1fr_220px]">
+              <Input size="sm" icon={Search} placeholder="Search name, email, phone or code…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search" />
+              <Select size="sm" value={activity} onChange={(e) => { setActivity(e.target.value); setPage(1); }} placeholder="All referrers" aria-label="Filter referrers">
+                <option value="active">Referred in {month ? MONTH_NAMES[month - 1] : year}</option>
                 <option value="hired">Has a hire</option>
               </Select>
-            </>
+            </div>
           )}
           {tab === 'referrals' && picker.data && (
             <p className="text-[13px] text-navy-600 lg:ml-auto">
-              <b className="text-navy-950">{picker.data.totalResumes}</b> {stage === 'all' ? '' : `${stageLabel(stage).toLowerCase()} `}{picker.data.totalResumes === 1 ? 'resume' : 'resumes'} from <b className="text-navy-950">{people.filter((p) => p.count).length}</b> of {people.length} referrers · {period}
+              <b className="text-navy-950">{picker.data.totalResumes}</b> {stage === 'all' ? '' : `${stageLabel(stage).toLowerCase()} `}{picker.data.totalResumes === 1 ? 'referral' : 'referrals'} from <b className="text-navy-950">{people.filter((p) => p.count).length}</b> of {people.length} referrers · {period}
             </p>
           )}
         </div>
@@ -457,19 +485,20 @@ export default function ReferralAdmin() {
                 <Input size="sm" icon={Search} placeholder="Find a referrer…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find a referrer" />
               </div>
               {picker.loading && !picker.data && <div className="space-y-2 px-3 pb-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>}
-              <ul className="max-h-[300px] overflow-y-auto px-2 pb-2 lg:max-h-[640px]">
+              <ul className="max-h-[300px] overflow-y-auto px-2 pb-2 lg:max-h-[720px]">
                 {people.map((p) => {
                   const on = p._id === selected;
                   return (
                     <li key={p._id}>
                       <button type="button" onClick={() => setSelected(p._id)} aria-pressed={on}
-                        className={cx('flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition', on ? 'bg-[#d3e3fd]' : 'hover:bg-[#f1f3f4]')}>
-                        <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold', on ? 'bg-[#0b57d0] text-white' : 'bg-[#e8eaed] text-navy-700')}>{initials(p.name)}</span>
+                        className={cx('relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition', on ? 'bg-[#fef4ea]' : 'hover:bg-[#f1f3f4]')}>
+                        {on && <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-brand-500" aria-hidden />}
+                        <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[11px] font-semibold', on ? 'bg-brand-500 text-white' : 'bg-[#e8eaed] text-navy-700')}>{initials(p.name)}</span>
                         <span className="min-w-0 flex-1">
-                          <span className={cx('block truncate text-sm', on ? 'font-semibold text-[#041e49]' : 'font-medium text-navy-900', !p.active && 'line-through opacity-60')}>{p.name}</span>
+                          <span className={cx('block truncate text-sm', on ? 'font-semibold text-navy-950' : 'font-medium text-navy-900', !p.active && 'line-through opacity-60')}>{p.name}</span>
                           <span className="block truncate text-[11px] text-navy-500">{p.commission ? <span className="font-medium text-[#137333]">{formatINR(p.commission)}</span> : <span className="font-mono">{p.code}</span>}</span>
                         </span>
-                        <span className={cx('min-w-[1.75rem] rounded-full px-2 py-0.5 text-center text-xs font-semibold tabular-nums', p.count ? (on ? 'bg-[#0b57d0] text-white' : 'bg-[#e8f0fe] text-[#0b57d0]') : 'text-navy-300')} title={`${p.count} resumes`}>{p.count}</span>
+                        <span className={cx('min-w-[1.75rem] rounded-full px-2 py-0.5 text-center text-xs font-semibold tabular-nums', p.count ? (on ? 'bg-brand-500 text-white' : 'bg-[#e8f0fe] text-[#0b57d0]') : 'text-navy-300')} title={`${p.count} referrals`}>{p.count}</span>
                       </button>
                     </li>
                   );
@@ -481,7 +510,7 @@ export default function ReferralAdmin() {
             {/* selected referrer */}
             <div className="min-w-0">
               {selected
-                ? <ReferrerDetail key={selected} id={selected} year={year} month={month} stage={stage} setStage={setStage} tick={tick} onChanged={reloadAll} onOpen={setViewing} onBlock={setRejecting} />
+                ? <ReferrerDetail key={selected} id={selected} year={year} month={month} setMonth={pickMonth} stage={stage} setStage={setStage} tick={tick} onChanged={reloadAll} onOpen={setViewing} onBlock={setRejecting} />
                 : picker.data && <EmptyState icon={Gift} title="No referrers yet" description="People who join Refer & Earn on the website will appear here." />}
             </div>
           </div>
@@ -493,7 +522,7 @@ export default function ReferralAdmin() {
                 <thead>
                   <tr>
                     <SortTh k="name" sort={sort} dir={dir} onSort={onSort}>Referrer</SortTh>
-                    <SortTh k="resumes" sort={sort} dir={dir} onSort={onSort} right>Resumes</SortTh>
+                    <SortTh k="resumes" sort={sort} dir={dir} onSort={onSort} right>Referrals</SortTh>
                     <SortTh k="shortlisted" sort={sort} dir={dir} onSort={onSort} right>Shortlisted</SortTh>
                     <SortTh k="hired" sort={sort} dir={dir} onSort={onSort} right>Hired</SortTh>
                     <SortTh k="amount" sort={sort} dir={dir} onSort={onSort} right>Total amount</SortTh>
@@ -505,7 +534,7 @@ export default function ReferralAdmin() {
                   {report.data?.items?.map((r) => (
                     <tr key={r._id} className={cx(!r.active && 'opacity-60')}>
                       <td>
-                        <button type="button" onClick={() => setViewing(r._id)} className="text-left">
+                        <button type="button" onClick={() => openReferrer(r._id)} className="text-left" title="Show this referrer's referrals">
                           <span className="flex items-center gap-2 font-medium text-navy-900 hover:underline">{r.name}{!r.active && <Badge tone="red">Suspended</Badge>}</span>
                           <span className="font-mono text-[11px] text-navy-400">{r.code}</span>
                         </button>
@@ -517,7 +546,7 @@ export default function ReferralAdmin() {
                       <td className="text-right font-semibold tabular-nums text-navy-950">{r.stats.commission ? formatINR(r.stats.commission) : '–'}</td>
                       <td className="text-right">
                         <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="xs" onClick={() => { setSelected(r._id); setTab('referrals'); setSearch(''); }}>Open</Button>
+                          <Button variant="ghost" size="xs" onClick={() => openReferrer(r._id)}>View referrals</Button>
                           <Button variant={r.active ? 'danger-ghost' : 'ghost'} size="xs" icon={r.active ? Ban : RotateCcw} onClick={() => toggleMember(r)}>{r.active ? 'Suspend' : 'Restore'}</Button>
                         </div>
                       </td>
@@ -531,7 +560,7 @@ export default function ReferralAdmin() {
               )}
             </div>
             {report.data && <Pagination {...report.data.pagination} onChange={setPage} />}
-            <p className="border-t border-[#e3e6ea] px-4 py-3 text-xs text-navy-400">Counts for {period}, by the date each resume was received. Commission is entered on the Referrals tab.</p>
+            <p className="border-t border-[#e3e6ea] px-4 py-3 text-xs text-navy-400">Counts for {period}, by the date each referral was received. Click a referrer to see their referrals.</p>
           </>
         )}
       </div>

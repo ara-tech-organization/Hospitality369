@@ -239,7 +239,7 @@ const referrerResumes = asyncHandler(async (req, res) => {
   const stage = stageOf(req.query.stage);
   const base = { referrer: referrer._id, createdAt: { $gte: p.from, $lt: p.to } };
 
-  const [resumes, stageCounts, blocked, entry, entries] = await Promise.all([
+  const [resumes, stageCounts, blocked, entry, entries, perMonth] = await Promise.all([
     Referral.aggregate([
       ...resumesPipeline({ ...base, status: 'valid' }, stage),
       { $sort: RESUME_SORTS[req.query.sort] || RESUME_SORTS.newest },
@@ -252,8 +252,14 @@ const referrerResumes = asyncHandler(async (req, res) => {
     Referral.find({ ...base, status: 'rejected' }).sort({ createdAt: -1 }).select('candidateName candidateEmail createdAt rejectionReason').lean(),
     p.month ? CommissionEntry.findOne({ referrer: referrer._id, year: p.year, month: p.month }).lean() : null,
     CommissionEntry.find({ referrer: referrer._id, year: p.year }).sort({ month: 1 }).lean(),
+    // this referrer's resumes per month of the year (same interview-stage filter) – for the Month dropdown
+    Referral.aggregate([
+      ...resumesPipeline({ referrer: referrer._id, status: 'valid', createdAt: { $gte: p.yearFrom, $lt: p.yearTo } }, stage),
+      { $group: { _id: { $month: { date: '$createdAt', timezone: TZ } }, count: { $sum: 1 } } },
+    ]),
   ]);
   const byStage = Object.fromEntries(stageCounts.map((s) => [s._id, s.count]));
+  const monthCounts = Array.from({ length: 12 }, (_, i) => perMonth.find((x) => x._id === i + 1)?.count || 0);
   res.json({
     success: true,
     referrer,
@@ -266,6 +272,7 @@ const referrerResumes = asyncHandler(async (req, res) => {
     entry,
     entries,
     yearCommission: money(entries.reduce((s, e) => s + e.commission, 0)),
+    monthCounts,
   });
 });
 

@@ -316,6 +316,22 @@ describe('management', () => {
     assert.equal((await (await login('viewer@test.com')).get('/api/referrals/report')).status, 403);
   });
 
+  test('overview gives management figures: month on month, hire rate, time to hire, funnel inputs', async () => {
+    const res = await superAgent.get('/api/dashboard/overview');
+    assert.equal(res.status, 200);
+    const m = res.body.management;
+    assert.ok(m.applications.thisMonth >= 1);
+    assert.ok(m.hires.thisMonth >= 1, 'the hire made earlier in this suite counts this month');
+    assert.equal(m.months.length, 6);
+    assert.equal(m.months[5].hires, m.hires.thisMonth);
+    assert.ok(m.hireRate > 0 && m.hireRate <= 100);
+    assert.ok(m.timeToHire && m.timeToHire.days >= 0);
+    assert.equal(typeof m.stale.count, 'number');
+    assert.ok(Array.isArray(m.byIndustry) && m.byIndustry.length >= 1);
+    assert.equal(typeof m.referrals.commissionThisMonth, 'number', 'super admin may see commission');
+    assert.ok(res.body.byRole.every((r) => typeof r.hired === 'number'));
+  });
+
   test('exports Excel', async () => {
     const res = await superAgent.get('/api/applications/export').query({ scope: 'all' }).buffer(true).parse((r, cb) => {
       const chunks = [];
