@@ -27,9 +27,9 @@ module.exports = {
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   cookieName: 'h369_session',
-  /** Feature switches. Referral programme is OFF until its requirements are finalised. */
+  /** Feature switches. Refer & Earn is ON unless FEATURE_REFERRALS=false. */
   features: {
-    referrals: process.env.FEATURE_REFERRALS === 'true',
+    referrals: process.env.FEATURE_REFERRALS !== 'false',
   },
   superAdmin: {
     name: process.env.SUPERADMIN_NAME || 'Super Admin',

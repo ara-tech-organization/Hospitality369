@@ -36,7 +36,9 @@ export default function Settings() {
     setSaving(true);
     setErrors({});
     try {
-      await api.put('/settings', REFERRALS_ENABLED ? form : { applications: form.applications, site: form.site });
+      // Commission % is managed on the Refer & Earn page – never send it from here
+      const { commissionPercent, ...referral } = form.referral || {}; // eslint-disable-line no-unused-vars
+      await api.put('/settings', REFERRALS_ENABLED ? { ...form, referral } : { applications: form.applications, site: form.site });
       toast.success('Settings saved');
       reload();
     } catch (ex) {
@@ -65,16 +67,10 @@ export default function Settings() {
         </Card>
 
         {REFERRALS_ENABLED && (
-        <Card title={<span className="flex items-center gap-2"><Gift className="h-4 w-4 text-brand-600" aria-hidden />Referral point rules</span>} description="Points are awarded once per milestone">
+        <Card title={<span className="flex items-center gap-2"><Gift className="h-4 w-4 text-brand-600" aria-hidden />Refer &amp; Earn</span>} description="Commission is entered on the Refer & Earn page">
           <div className="space-y-5">
-            <Toggle checked={r.enabled} onChange={set('referral', 'enabled')} label="Referral programme enabled" description="Pauses new sign-ups and new points when off." />
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Input label="On application" type="number" min={0} value={r.pointsOnApplication} onChange={num('referral', 'pointsOnApplication')} error={err('referral.pointsOnApplication')} />
-              <Input label="On shortlist" type="number" min={0} value={r.pointsOnShortlist} onChange={num('referral', 'pointsOnShortlist')} error={err('referral.pointsOnShortlist')} />
-              <Input label="On hire" type="number" min={0} value={r.pointsOnHire} onChange={num('referral', 'pointsOnHire')} error={err('referral.pointsOnHire')} />
-            </div>
-            <Input label="Max valid referrals per referrer per day" type="number" min={1} value={r.maxReferralsPerDay} onChange={num('referral', 'maxReferralsPerDay')} error={err('referral.maxReferralsPerDay')} hint="Limits abuse; extra referrals are recorded but earn no points." />
-            <p className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-navy-600">A hired referral currently earns up to <b className="text-navy-900">{(Number(r.pointsOnApplication) || 0) + (Number(r.pointsOnShortlist) || 0) + (Number(r.pointsOnHire) || 0)}</b> points.</p>
+            <Toggle checked={r.enabled} onChange={set('referral', 'enabled')} label="Refer & Earn is open" description="When off, new members can't join and referral codes are not credited." />
+            <Input label="Max referrals per member per day" type="number" min={1} value={r.maxReferralsPerDay} onChange={num('referral', 'maxReferralsPerDay')} error={err('referral.maxReferralsPerDay')} hint="Extra referrals are recorded but blocked." />
           </div>
         </Card>
         )}

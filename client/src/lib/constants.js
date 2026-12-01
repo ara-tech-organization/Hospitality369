@@ -40,5 +40,6 @@ export const REJECTION_REASONS = {
   already_referred: 'Candidate already referred',
   daily_limit: 'Daily limit reached',
   inactive_referrer: 'Referrer suspended',
+  applicant_referrer: 'Referrer is a job applicant',
   manual: 'Rejected by admin',
 };

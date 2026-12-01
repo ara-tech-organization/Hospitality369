@@ -1,6 +1,6 @@
-/* With FEATURE_REFERRALS unset (the default), the referral programme must be fully switched off. */
+/* With FEATURE_REFERRALS=false, the Refer & Earn programme must be fully switched off. */
 process.env.NODE_ENV = 'test';
-delete process.env.FEATURE_REFERRALS;
+process.env.FEATURE_REFERRALS = 'false';
 process.env.LOCAL_STORAGE_DIR = 'storage/test-resumes-off';
 
 const { test, before, after } = require('node:test');
@@ -39,12 +39,12 @@ after(async () => {
 
 test('public and admin referral endpoints are not available', async () => {
   // anonymous visitors: route doesn't exist, so it is refused (401/404) – never served
-  for (const res of [await request(app).get('/api/public/referrals/leaderboard'), await request(app).post('/api/public/referrals/join').send({ name: 'A B', email: 'a@b.co' })]) {
+  for (const res of [await request(app).post('/api/public/referrals/lookup').send({ email: 'a@b.co', code: 'H369-AAAAAA' }), await request(app).post('/api/public/referrals/join').send({ name: 'A B', email: 'a@b.co' })]) {
     assert.ok([401, 404].includes(res.status), `unexpected ${res.status}`);
   }
   // signed-in admin: the route is simply not there
-  assert.equal((await agent.get('/api/referrals/summary')).status, 404);
-  assert.equal((await agent.get('/api/public/referrals/leaderboard')).status, 404);
+  assert.equal((await agent.get('/api/referrals/report')).status, 404);
+  assert.equal((await agent.get('/api/referrals')).status, 404);
 });
 
 test('public config reports referrals disabled', async () => {
@@ -58,7 +58,6 @@ test('applying creates no referral codes or referral records', async () => {
     .field({ fullName: 'Test Person', email: 'cand@example.com', mobile: '+447700900123', role: String(role._id), consent: 'true', referralCode: 'H369-AAAAAA' })
     .attach('resume', PDF, { filename: 'cv.pdf', contentType: 'application/pdf' });
   assert.equal(res.status, 201, res.body.message);
-  assert.equal(res.body.myReferral, null);
   assert.equal(res.body.referralApplied, false);
   assert.equal(await Referrer.countDocuments(), 0);
   assert.equal(await Referral.countDocuments(), 0);

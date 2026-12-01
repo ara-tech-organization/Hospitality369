@@ -26,7 +26,6 @@ router.post('/public/applications', applyLimiter, handleResumeUpload, validate(p
 if (env.features.referrals) {
   router.post('/public/referrals/join', publicFormLimiter, validate(pub.schemas.join), pub.joinReferral);
   router.post('/public/referrals/lookup', publicFormLimiter, validate(pub.schemas.lookup), pub.lookupReferral);
-  router.get('/public/referrals/leaderboard', pub.leaderboard);
   router.get('/public/referrals/validate/:code', pub.validateReferralCode);
 }
 router.get('/public/programs', pub.listPrograms);
@@ -63,15 +62,17 @@ secured.patch('/roles/:id', requirePermission(P.ROLES_MANAGE), validate(roles.sc
 secured.patch('/roles/:id/status', requirePermission(P.ROLES_MANAGE), validate(roles.schemas.toggle), roles.toggle);
 secured.delete('/roles/:id', requirePermission(P.ROLES_MANAGE), roles.remove);
 
-// Referral management (disabled unless FEATURE_REFERRALS=true)
+// Refer & Earn management (on by default; FEATURE_REFERRALS=false switches it off)
 if (env.features.referrals) {
-  secured.get('/referrals/summary', requirePermission(P.REFERRALS_MANAGE), referrals.summary);
-  secured.get('/referrals/referrers', requirePermission(P.REFERRALS_MANAGE), referrals.listReferrers);
-  secured.get('/referrals/referrers/:id', requirePermission(P.REFERRALS_MANAGE), referrals.getReferrer);
-  secured.post('/referrals/referrers/:id/adjust', requirePermission(P.REFERRALS_MANAGE), validate(referrals.schemas.adjust), referrals.adjustPoints);
-  secured.patch('/referrals/referrers/:id/status', requirePermission(P.REFERRALS_MANAGE), validate(referrals.schemas.toggle), referrals.toggleReferrer);
-  secured.get('/referrals', requirePermission(P.REFERRALS_MANAGE), referrals.listReferrals);
-  secured.post('/referrals/:id/reject', requirePermission(P.REFERRALS_MANAGE), referrals.rejectReferral);
+  const RM = requirePermission(P.REFERRALS_MANAGE);
+  secured.get('/referrals/report', RM, referrals.report);
+  secured.get('/referrals/picker', RM, referrals.picker);
+  secured.get('/referrals/referrers/:id', RM, referrals.getReferrer);
+  secured.get('/referrals/referrers/:id/resumes', RM, referrals.referrerResumes);
+  secured.put('/referrals/referrers/:id/commission', RM, validate(referrals.schemas.entry), referrals.saveEntry);
+  secured.delete('/referrals/referrers/:id/commission', RM, referrals.deleteEntry);
+  secured.patch('/referrals/referrers/:id/status', RM, validate(referrals.schemas.toggle), referrals.toggleReferrer);
+  secured.post('/referrals/:id/reject', RM, referrals.rejectReferral);
 }
 
 // Programme enquiries

@@ -19,9 +19,8 @@ const schemas = {
     referral: z
       .object({
         enabled: z.boolean(),
-        pointsOnApplication: int(0, 10000),
-        pointsOnShortlist: int(0, 10000),
-        pointsOnHire: int(0, 10000),
+        commissionPercent: z.coerce.number({ error: 'Enter a percentage' }).min(0, 'Cannot be below 0%').max(100, 'Cannot be above 100%')
+          .refine((v) => Number.isInteger(Math.round(v * 1e6) / 1e4), 'Use at most 2 decimal places'),
         maxReferralsPerDay: int(1, 1000),
       })
       .partial()

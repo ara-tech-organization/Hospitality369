@@ -11,9 +11,8 @@ const settingSchema = new mongoose.Schema(
     },
     referral: {
       enabled: { type: Boolean, default: true },
-      pointsOnApplication: { type: Number, default: 10, min: 0, max: 10000 },
-      pointsOnShortlist: { type: Number, default: 25, min: 0, max: 10000 },
-      pointsOnHire: { type: Number, default: 100, min: 0, max: 10000 },
+      // Default commission a referrer earns on each hire, as a % of the hire amount staff enter
+      commissionPercent: { type: Number, default: 10, min: 0, max: 100 },
       maxReferralsPerDay: { type: Number, default: 10, min: 1, max: 1000 },
     },
     site: {

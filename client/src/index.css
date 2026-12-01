@@ -389,3 +389,19 @@ body.dash-font { font-feature-settings: 'cv11', 'ss03'; }
 /* headings that used the brand display font */
 .gdash .font-display { font-family: 'Inter Variable', Inter, Roboto, Arial, sans-serif; letter-spacing: -0.02em; }
 .gdash .eyebrow { display: none; }
+
+/* Compact month-by-month table (Refer & Earn member drawer) */
+.month-table th {
+  @apply whitespace-nowrap border-b border-[#e3e6ea] bg-white px-2.5 py-2 text-right text-[11px] font-medium text-navy-500;
+}
+.month-table td {
+  @apply whitespace-nowrap border-t border-[#f1f3f4] px-2.5 py-1.5 text-right;
+}
+.month-table th:first-child,
+.month-table td:first-child {
+  @apply pl-4 text-left;
+}
+.month-table th:last-child,
+.month-table td:last-child {
+  @apply pr-4;
+}

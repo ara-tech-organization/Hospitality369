@@ -21,7 +21,7 @@ const PERMISSION_META = [
   { key: PERMISSIONS.RESUMES_DOWNLOAD, label: 'Download resumes', description: 'Download candidate CV/resume files' },
   { key: PERMISSIONS.CANDIDATES_EXPORT, label: 'Export Excel reports', description: 'Export candidate data to .xlsx' },
   { key: PERMISSIONS.ROLES_MANAGE, label: 'Manage recruitment roles', description: 'Create, edit, activate and delete roles' },
-  { key: PERMISSIONS.REFERRALS_MANAGE, label: 'Manage referrals', description: 'View referrers and referrals, adjust points' },
+  { key: PERMISSIONS.REFERRALS_MANAGE, label: 'Manage referrals', description: 'View referrers and referrals, enter hire amounts and commission' },
   { key: PERMISSIONS.ENQUIRIES_VIEW, label: 'Manage programme enquiries', description: 'Mentoring, training & coaching enquiries' },
 ];
 

@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const JobRole = require('../models/JobRole');
 const Application = require('../models/Application');
 const Setting = require('../models/Setting');
-const { Referrer, Referral } = require('../models/Referral');
+const { Referrer, Referral, CommissionEntry } = require('../models/Referral');
 const { Program, Enquiry } = require('../models/Program');
 const storage = require('../services/storage');
 const referralService = require('../services/referral.service');
@@ -98,9 +98,6 @@ const config = asyncHandler(async (_req, res) => {
       maxResumeMb: Math.round(env.storage.maxResumeBytes / 1048576),
       referral: {
         enabled: env.features.referrals && s.referral.enabled,
-        pointsOnApplication: s.referral.pointsOnApplication,
-        pointsOnShortlist: s.referral.pointsOnShortlist,
-        pointsOnHire: s.referral.pointsOnHire,
       },
       contact: s.site,
       contactTopics: CONTACT_TOPICS,
@@ -196,22 +193,6 @@ const submitApplication = asyncHandler(async (req, res) => {
     }
   }
 
-  // Enrol the candidate into the referral programme so they can refer friends
-  let myReferral = null;
-  if (env.features.referrals && settings.referral.enabled) {
-    try {
-      const { referrer, created } = await referralService.enrol({
-        name: data.fullName,
-        email: data.email,
-        mobile: mobileNorm,
-        source: 'application',
-      });
-      myReferral = created ? { code: referrer.code, link: `${env.siteUrl}/recruiting?ref=${referrer.code}` } : { alreadyEnrolled: true };
-    } catch (err) {
-      console.error('[referral] enrolment failed', err.message);
-    }
-  }
-
   // Live dashboard: everyone refreshes counts; only candidate viewers get the name
   realtime.changed(['applications']);
   realtime.notify(PERMISSIONS.CANDIDATES_VIEW, 'application:created', { id: String(application._id), name: data.fullName, appliedFor });
@@ -221,7 +202,6 @@ const submitApplication = asyncHandler(async (req, res) => {
     message: `Thank you, ${data.fullName.split(' ')[0]}! Your application for ${appliedFor} has been received.`,
     application: { id: application._id, reference: String(application._id).slice(-8).toUpperCase(), role: roleTitle, position: data.position || roleTitle },
     referralApplied,
-    myReferral,
   });
 });
 
@@ -230,9 +210,20 @@ const submitApplication = asyncHandler(async (req, res) => {
 const joinReferral = asyncHandler(async (req, res) => {
   const settings = await Setting.get();
   if (!settings.referral.enabled) throw new ApiError(503, 'The referral programme is currently paused.');
+  // People who have applied for a job with us can't be members (they could otherwise refer themselves in)
+  const applied = await Application.exists({
+    $or: [{ email: req.body.email.toLowerCase() }, ...(req.body.mobile ? [{ mobile: normalizeMobile(req.body.mobile) }] : [])],
+  });
+  if (applied) {
+    const byEmail = await Application.exists({ email: req.body.email.toLowerCase() });
+    const msg = 'You have already applied for a job with us, so you can’t join Refer & Earn.';
+    throw ApiError.conflict(msg, { fields: byEmail ? { email: msg } : { mobile: msg } });
+  }
   const { referrer, created } = await referralService.enrol({ ...req.body, source: 'signup' });
   if (!created) {
-    throw ApiError.conflict('This email is already enrolled. Use "Check my points" with your referral code.');
+    throw ApiError.conflict('This email is already a member. Use "My referrals" with your code to see your link.', {
+      fields: { email: 'This email is already a member' },
+    });
   }
   res.status(201).json({
     success: true,
@@ -240,53 +231,50 @@ const joinReferral = asyncHandler(async (req, res) => {
   });
 });
 
+/** A member checks their own referrals with email + code. Shows counts and commission earned – never the hire amount. */
 const lookupReferral = asyncHandler(async (req, res) => {
   const referrer = await Referrer.findOne({ email: req.body.email, code: req.body.code });
-  if (!referrer) throw ApiError.notFound('No referral account matches that email and code');
-  const referrals = await Referral.find({ referrer: referrer._id }).sort({ createdAt: -1 }).limit(50).lean();
-  const rank = (await Referrer.countDocuments({ active: true, totalPoints: { $gt: referrer.totalPoints } })) + 1;
+  if (!referrer) throw ApiError.notFound('No member matches that email and code');
+  if (await referralService.isApplicant(referrer)) {
+    throw ApiError.forbidden('You have applied for a job with us, so you are no longer a Refer & Earn member.');
+  }
+  const [entries, referrals] = await Promise.all([
+    CommissionEntry.find({ referrer: referrer._id }).sort({ year: -1, month: -1 }).select('year month commission').lean(),
+    Referral.find({ referrer: referrer._id }).sort({ createdAt: -1 }).limit(100).populate('application', 'roleTitle position').lean(),
+  ]);
+  const valid = referrals.filter((r) => r.status === 'valid');
   res.json({
     success: true,
     referrer: {
       name: referrer.name,
       code: referrer.code,
       link: `${env.siteUrl}/recruiting?ref=${referrer.code}`,
-      totalPoints: referrer.totalPoints,
-      successfulReferrals: referrer.successfulReferrals,
-      rank,
       joinedAt: referrer.createdAt,
     },
-    history: [
-      ...referrals.map((r) => ({
-        type: 'referral',
-        candidate: maskName(r.candidateName),
-        status: r.status,
-        reason: r.rejectionReason,
-        points: r.pointsAwarded,
-        milestones: r.awards.map((a) => a.milestone),
-        at: r.createdAt,
-      })),
-      ...referrer.adjustments.map((a) => ({ type: 'adjustment', reason: a.reason, points: a.points, at: a.at })),
-    ].sort((a, b) => new Date(b.at) - new Date(a.at)),
+    stats: {
+      referrals: valid.length,
+      shortlisted: valid.filter((r) => r.shortlistedAt).length,
+      hired: valid.filter((r) => r.hiredAt).length,
+      earned: referralService.money(entries.reduce((sum, e) => sum + e.commission, 0)),
+    },
+    // commission per month – the hire / total amount itself stays private
+    earnings: entries.map((e) => ({ year: e.year, month: e.month, commission: e.commission })),
+    history: referrals.map((r) => ({
+      candidate: maskName(r.candidateName),
+      role: r.application?.position || r.application?.roleTitle || '',
+      status: r.status,
+      reason: r.rejectionReason,
+      stage: r.hiredAt ? 'hired' : r.shortlistedAt ? 'shortlisted' : 'applied',
+      at: r.createdAt,
+    })),
   });
 });
 
 const validateReferralCode = asyncHandler(async (req, res) => {
   const code = String(req.params.code || '').trim().toUpperCase().slice(0, 20);
-  const referrer = await Referrer.findOne({ code, active: true }).select('name').lean();
+  const found = await Referrer.findOne({ code, active: true }).select('name email mobile').lean();
+  const referrer = found && !(await referralService.isApplicant(found)) ? found : null;
   res.json({ success: true, valid: Boolean(referrer), referrer: referrer ? maskName(referrer.name) : null });
-});
-
-const leaderboard = asyncHandler(async (_req, res) => {
-  const top = await Referrer.find({ active: true, totalPoints: { $gt: 0 } })
-    .sort({ totalPoints: -1, successfulReferrals: -1, createdAt: 1 })
-    .limit(10)
-    .select('name totalPoints successfulReferrals')
-    .lean();
-  res.json({
-    success: true,
-    leaderboard: top.map((r, i) => ({ rank: i + 1, name: maskName(r.name), points: r.totalPoints, referrals: r.successfulReferrals })),
-  });
 });
 
 /* ----------------------- mentoring / training / coaching ----------------------- */
@@ -350,7 +338,6 @@ module.exports = {
   joinReferral,
   lookupReferral,
   validateReferralCode,
-  leaderboard,
   listPrograms,
   submitEnquiry,
 };

@@ -38,3 +38,7 @@ export const toISODate = (d) => {
   const x = new Date(d);
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 };
+
+const inrFmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+/** ₹ amount in Indian format, e.g. ₹1,25,000 */
+export const formatINR = (n) => inrFmt.format(Number(n) || 0);

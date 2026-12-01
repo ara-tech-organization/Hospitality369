@@ -4,6 +4,9 @@ import { X, AlertTriangle } from 'lucide-react';
 import Button from './Button';
 import { cx } from '../../lib/format';
 
+/** Open overlays, newest last – only the top one reacts to Escape / Tab (e.g. a dialog opened over a drawer) */
+const stack = [];
+
 function useOverlay(open, onClose) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
@@ -11,7 +14,10 @@ function useOverlay(open, onClose) {
   useEffect(() => {
     if (!open) return undefined;
     const prev = document.activeElement;
+    const me = {};
+    stack.push(me);
     const onKey = (e) => {
+      if (stack[stack.length - 1] !== me) return;
       if (e.key === 'Escape') closeRef.current?.();
       if (e.key === 'Tab' && ref.current) {
         // Simple focus trap
@@ -39,8 +45,9 @@ function useOverlay(open, onClose) {
       target?.focus();
     }, 30);
     return () => {
+      stack.splice(stack.indexOf(me), 1);
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      if (!stack.length) document.body.style.overflow = '';
       prev?.focus?.();
     };
   }, [open]);

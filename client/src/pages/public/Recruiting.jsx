@@ -75,10 +75,10 @@ function RoleExplorer({ roles, loading, selectedId, onPick }) {
       <div className="container-page">
         <div className="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-end">
           <Reveal>
-            <Index n="01" label="Explore roles" />
+            <Index n="02" label="Explore roles" />
             <h2 id="explorer-heading" className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">Pick your <span className="brand-text">world.</span></h2>
           </Reveal>
-          <Reveal delay={100} className="max-w-md text-lg text-navy-500 lg:justify-self-end">Choose an industry, then tap a role – we&apos;ll pre-fill it in your application below.</Reveal>
+          <Reveal delay={100} className="max-w-md text-lg text-navy-500 lg:justify-self-end">Choose an industry, then tap a role – we&apos;ll pre-fill it in your application above.</Reveal>
         </div>
 
         <div className="mt-12 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -207,7 +207,7 @@ export default function Recruiting() {
 
   const pickRole = (r) => {
     setPick({ id: r._id, nonce: Date.now() });
-    toast.success(`${r.title} selected – complete your details below`);
+    toast.success(`${r.title} selected – complete your details`);
     document.getElementById('apply')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -257,15 +257,13 @@ export default function Recruiting() {
         </div>
       </section>
 
-      <RoleExplorer roles={roles} loading={loading} selectedId={selectedId} onPick={pickRole} />
-
       {/* ============ APPLICATION STUDIO ============ */}
       <section id="apply" className="relative isolate scroll-mt-16 overflow-clip bg-navy-950 py-24 text-white" aria-labelledby="apply-heading">
         <div className="hex-pattern absolute inset-0 -z-10" aria-hidden />
         <div className="absolute -left-40 top-20 -z-10 h-[32rem] w-[32rem] animate-aurora rounded-full bg-brand-500/25 blur-[120px]" aria-hidden />
         <div className="container-page grid gap-12 lg:grid-cols-[.8fr_1.2fr]">
           <div className="lg:sticky lg:top-28 lg:self-start">
-            <Index n="02" label="Apply" dark />
+            <Index n="01" label="Apply" dark />
             <h2 id="apply-heading" className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-.04em] text-white sm:text-5xl">Let&apos;s get you <span className="brand-text">hired.</span></h2>
             <div className="mt-10"><Journey progress={progress} /></div>
             <ul className="mt-8 space-y-3 text-sm text-navy-200">
@@ -298,6 +296,9 @@ export default function Recruiting() {
           </div>
         </div>
       </section>
+
+      {/* Role explorer sits last: picking a role fills it in the form above */}
+      <RoleExplorer roles={roles} loading={loading} selectedId={selectedId} onPick={pickRole} />
     </>
   );
 }

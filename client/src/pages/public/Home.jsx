@@ -9,7 +9,7 @@ import { useLivePublic } from '../../lib/publicLive';
 import Button from '../../components/ui/Button';
 import Index from '../../components/ui/SectionIndex';
 import {
-  Reveal, CountUp, RotatingWords, Magnetic, LineReveal, useParallax, parallax, CircularText, Tilt, SpotlightCard,
+  Reveal, CountUp, RotatingWords, Magnetic, LineReveal, useParallax, parallax, CircularText, Tilt,
 } from '../../components/motion';
 import { useApi } from '../../hooks/useApi';
 import { usePublicConfig } from '../../hooks/usePublicConfig';
@@ -176,7 +176,7 @@ function Pathways() {
       <div className="container-page">
         <div className="grid gap-8 border-t border-navy-100 pt-16 lg:items-end">
           <Reveal>
-            <Index n="03" label="Pathways" />
+            <Index n="02" label="Pathways" />
             <h2 id="paths-heading" className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">Get hired. Keep <span className="brand-text">growing.</span></h2>
           </Reveal>
         </div>
@@ -308,7 +308,7 @@ function CoveringFields() {
       <p className="text-outline pointer-events-none absolute left-1/2 top-24 -z-10 -translate-x-1/2 whitespace-nowrap font-display text-[120px] font-bold leading-none tracking-[-.04em] opacity-60 sm:text-[200px]" aria-hidden>Services</p>
       <div className="container-page">
         <Reveal className="mx-auto max-w-3xl text-center">
-          <div className="flex justify-center"><Index n="04" label="What we cover" /></div>
+          <div className="flex justify-center"><Index n="03" label="What we cover" /></div>
           <h2 id="covering-heading" className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">
             Covering all the hospitality <span className="brand-text">service fields.</span>
           </h2>
@@ -364,7 +364,7 @@ function Services() {
       <div className="absolute -right-40 top-1/3 -z-10 h-[30rem] w-[30rem] animate-aurora rounded-full bg-brand-500/20 blur-[120px]" aria-hidden />
       <div className="container-page grid items-center gap-12 lg:grid-cols-[.75fr_1.6fr]">
         <Reveal>
-          <Index n="05" label="What we do" dark />
+          <Index n="04" label="What we do" dark />
           <h2 id="services-heading" className="mt-6 text-4xl font-semibold leading-[1.04] tracking-[-.04em] text-white sm:text-5xl">Expertise for every part of your <span className="brand-text">business.</span></h2>
           <div className="mt-10 flex items-end gap-4">
             <span className="font-display text-7xl font-bold leading-none text-white"><CountUp end={SERVICES.length} /></span>
@@ -403,62 +403,58 @@ function Services() {
   );
 }
 
-/* ======================= OPEN ROLES – PROFESSIONAL EXPLORER ======================= */
-/* Sticky industry navigator (left) + premium role cards (right). */
+/* ======================= OPEN ROLES – AREA + ROLE BOARD ======================= */
+/* Step 1: pick an area (icon tabs). Step 2: pick a role from a numbered list beside a photo of that area. */
 
 const EXPLORER_INDUSTRIES = [
-  { value: 'all', label: 'All roles', image: IMAGES.hotel },
-  { value: 'hotel', label: 'Hotels & resorts', image: INDUSTRY_IMAGE.hotel },
-  { value: 'restaurant', label: 'Restaurants', image: INDUSTRY_IMAGE.restaurant },
-  { value: 'bar', label: 'Bars & lounges', image: INDUSTRY_IMAGE.bar },
-  { value: 'banquet', label: 'Banquets & events', image: INDUSTRY_IMAGE.banquet },
+  { value: 'all', label: 'All areas', short: 'All', icon: Briefcase, image: IMAGES.hotel },
+  { value: 'hotel', label: 'Hotels & resorts', short: 'Hotels', icon: Hotel, image: INDUSTRY_IMAGE.hotel },
+  { value: 'restaurant', label: 'Restaurants', short: 'Restaurants', icon: UtensilsCrossed, image: INDUSTRY_IMAGE.restaurant },
+  { value: 'bar', label: 'Bars & lounges', short: 'Bars', icon: Wine, image: INDUSTRY_IMAGE.bar },
+  { value: 'banquet', label: 'Banquets & events', short: 'Banquets', icon: PartyPopper, image: INDUSTRY_IMAGE.banquet },
 ];
 const EXPLORER_ICON = { hotel: Hotel, restaurant: UtensilsCrossed, bar: Wine, banquet: PartyPopper };
 
-function RoleCard({ role, n }) {
-  const Icon = EXPLORER_ICON[role.industry] || Briefcase;
-  const positions = role.positions.length ? role.positions : ['Open position'];
+function StepLabel({ n, children }) {
   return (
-    <SpotlightCard
-      as={Link}
-      to={`/recruiting?role=${role._id}#apply`}
-      className="group card relative flex h-full flex-col overflow-hidden rounded-[24px] p-6 transition-all duration-500 hover:-translate-y-1 hover:shadow-lift"
-    >
-      {/* left accent bar grows on hover */}
-      <span className="absolute left-0 top-6 h-10 w-1 rounded-r-full bg-gradient-to-b from-brand-400 to-brand-600 transition-all duration-500 group-hover:top-0 group-hover:h-full" aria-hidden />
+    <p className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[.16em] text-navy-400">
+      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-navy-950 text-[11px] text-white">{n}</span>
+      {children}
+    </p>
+  );
+}
 
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-navy-50 text-navy-700 transition-colors duration-500 group-hover:bg-navy-950 group-hover:text-brand-300">
-            <Icon className="h-5 w-5" aria-hidden />
+function RoleRow({ role, n, showArea }) {
+  const Icon = EXPLORER_ICON[role.industry] || Briefcase;
+  const positions = role.positions;
+  return (
+    <li>
+      <Link
+        to={`/recruiting?role=${role._id}#apply`}
+        className="group flex items-center gap-4 rounded-2xl px-3 py-4 transition-colors duration-300 hover:bg-mist sm:gap-5 sm:px-4"
+      >
+        <span className="w-7 shrink-0 font-display text-sm font-bold tabular-nums text-navy-300 transition-colors group-hover:text-brand-500">{String(n).padStart(2, '0')}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-display text-lg font-semibold text-navy-950 sm:text-xl">{role.title}</span>
+            {showArea && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-600">
+                <Icon className="h-3 w-3" aria-hidden /> {INDUSTRY_LABEL[role.industry]}
+              </span>
+            )}
           </span>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[.16em] text-brand-600">{INDUSTRY_LABEL[role.industry]}</p>
-            <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-600">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden /> Now hiring
-            </p>
-          </div>
-        </div>
-        <span className="font-display text-sm font-bold tabular-nums text-navy-200 transition-colors group-hover:text-brand-400">{String(n).padStart(2, '0')}</span>
-      </div>
-
-      <h3 className="mt-5 font-display text-[22px] font-semibold leading-snug text-navy-950">{role.title}</h3>
-      <p className="mt-1 text-sm text-navy-500">{role.positions.length || 1} position{role.positions.length === 1 ? '' : 's'} open</p>
-
-      <ul className="mb-5 mt-4 flex flex-wrap gap-1.5">
-        {positions.slice(0, 3).map((p) => (
-          <li key={p} className="rounded-lg bg-mist px-2.5 py-1 text-[12px] font-medium text-navy-600 ring-1 ring-navy-100">{p}</li>
-        ))}
-        {positions.length > 3 && <li className="rounded-lg px-2 py-1 text-[12px] font-semibold text-navy-400">+{positions.length - 3} more</li>}
-      </ul>
-
-      <div className="mt-auto flex items-center justify-between border-t border-navy-100 pt-4">
-        <span className="text-sm font-semibold text-navy-900 transition-colors group-hover:text-brand-600">Apply now</span>
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-navy-50 text-navy-700 transition-all duration-500 group-hover:rotate-[-45deg] group-hover:bg-brand-500 group-hover:text-white">
-          <ArrowRight className="h-4 w-4" aria-hidden />
+          <span className="mt-1 line-clamp-2 text-sm text-navy-500 sm:line-clamp-1">
+            {positions.length
+              ? <>{positions.slice(0, 3).join(' · ')}{positions.length > 3 && <span className="text-navy-400"> · +{positions.length - 3} more</span>}</>
+              : 'Open position'}
+          </span>
         </span>
-      </div>
-    </SpotlightCard>
+        <span className="hidden shrink-0 text-sm font-semibold text-navy-900 opacity-0 transition-all duration-300 group-hover:opacity-100 group-hover:text-brand-600 sm:inline">Apply</span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-50 text-navy-700 transition-all duration-300 group-hover:bg-brand-500 group-hover:text-white">
+          <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:rotate-45" aria-hidden />
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -473,26 +469,38 @@ function RolesExplorer() {
     return c;
   }, [roles]);
   const tabs = EXPLORER_INDUSTRIES.filter((t) => t.value === 'all' || counts[t.value]);
-  const shown = filter === 'all' ? roles : roles.filter((r) => r.industry === filter);
+  const active = tabs.find((t) => t.value === filter) ? filter : 'all';
+  const area = EXPLORER_INDUSTRIES.find((t) => t.value === active);
+  const shown = active === 'all' ? roles : roles.filter((r) => r.industry === active);
+  const positionCount = shown.reduce((sum, r) => sum + (r.positions.length || 1), 0);
 
   return (
-    <section id="open-roles" className="relative scroll-mt-16 bg-white py-24" aria-labelledby="roles-heading">
-      <div className="container-page grid gap-10 lg:grid-cols-[340px_1fr] lg:gap-12">
-        {/* ---------- left: sticky navigator ---------- */}
-        <div className="min-w-0 lg:sticky lg:top-28 lg:self-start">
+    <section id="open-roles" className="relative scroll-mt-16 bg-mist py-24" aria-labelledby="roles-heading">
+      <div className="container-page">
+        {/* ---------- heading ---------- */}
+        <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
           <Reveal>
-            <Index n="01" label="Open roles" />
-            <h2 id="roles-heading" className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-5xl">Hiring <span className="brand-text">right now.</span></h2>
-            <div className="mt-6 flex items-end gap-3">
-              <span className="font-display text-6xl font-bold leading-none text-navy-950">{loading ? '—' : <CountUp end={roles.length} />}</span>
-              <span className="pb-1.5 text-sm leading-snug text-navy-500">open roles across<br />India&apos;s hospitality sector</span>
-            </div>
+            <Index n={SHOW_FAQ ? '06' : '05'} label="Open roles" />
+            <h2 id="roles-heading" className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">Hiring <span className="brand-text">right now.</span></h2>
+            <p className="mt-4 max-w-xl text-lg text-navy-500">Pick an area, choose a role and apply in about three minutes.</p>
           </Reveal>
+          <Reveal delay={100} className="flex items-center gap-4 justify-self-start rounded-2xl bg-white px-5 py-4 ring-1 ring-navy-100 lg:justify-self-auto">
+            <span className="relative flex h-3 w-3" aria-hidden>
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
+            </span>
+            <span className="font-display text-4xl font-bold leading-none text-navy-950">{loading ? '—' : <CountUp end={roles.length} />}</span>
+            <span className="text-sm leading-snug text-navy-500">roles open<br />today</span>
+          </Reveal>
+        </div>
 
-          {/* industry tabs: vertical on desktop, scrollable chips on mobile */}
-          <Reveal delay={100} className="no-scrollbar -mx-5 mt-8 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0" role="tablist" aria-label="Filter roles by industry">
+        {/* ---------- step 1: area ---------- */}
+        <div className="mt-12">
+          <StepLabel n="1">Pick an area</StepLabel>
+          <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0" role="tablist" aria-label="Filter roles by area">
             {tabs.map((t) => {
-              const on = filter === t.value;
+              const on = active === t.value;
+              const Icon = t.icon;
               return (
                 <button
                   key={t.value}
@@ -501,45 +509,57 @@ function RolesExplorer() {
                   aria-selected={on}
                   onClick={() => setFilter(t.value)}
                   className={cx(
-                    'group relative flex shrink-0 items-center gap-3 overflow-hidden rounded-2xl py-2 pl-2 pr-4 text-left transition-all duration-300 lg:w-full',
-                    on ? 'bg-navy-950 text-white shadow-lift' : 'bg-mist text-navy-700 ring-1 ring-navy-100 hover:bg-white hover:shadow-soft'
+                    'flex shrink-0 items-center gap-2.5 rounded-full py-2.5 pl-3 pr-2.5 text-sm font-semibold transition-all duration-300',
+                    on ? 'bg-navy-950 text-white shadow-lift' : 'bg-white text-navy-700 ring-1 ring-navy-100 hover:ring-navy-300'
                   )}
                 >
-                  {on && <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-brand-500" aria-hidden />}
-                  <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl">
-                    <img src={t.image} alt="" loading="lazy" className={cx('h-full w-full object-cover transition-transform duration-700 group-hover:scale-110', !on && 'grayscale-[30%]')} />
-                  </span>
-                  <span className="flex-1 whitespace-nowrap text-sm font-semibold">{t.label}</span>
-                  <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums', on ? 'bg-brand-500 text-white' : 'bg-white text-navy-600 ring-1 ring-navy-100')}>{counts[t.value] || 0}</span>
+                  <Icon className={cx('h-4 w-4', on ? 'text-brand-300' : 'text-navy-400')} aria-hidden />
+                  <span className="whitespace-nowrap">{t.label}</span>
+                  <span className={cx('min-w-[1.5rem] rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums', on ? 'bg-brand-500 text-white' : 'bg-navy-50 text-navy-600')}>{counts[t.value] || 0}</span>
                 </button>
               );
             })}
-          </Reveal>
-
-          <Reveal delay={160} className="mt-8 hidden rounded-2xl border border-dashed border-navy-200 p-5 lg:block">
-            <p className="text-sm font-semibold text-navy-900">Can&apos;t find your role?</p>
-            <p className="mt-1 text-sm text-navy-500">Choose <span className="font-semibold text-navy-700">“Others”</span> on the application form and tell us what you do.</p>
-            <Link to="/recruiting#apply" className="link-underline mt-3 inline-block text-sm font-semibold text-brand-600">Apply anyway →</Link>
-          </Reveal>
+          </div>
         </div>
 
-        {/* ---------- right: role cards ---------- */}
-        <div className="min-w-0">
-          {loading && <div className="grid gap-5 sm:grid-cols-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-64 rounded-[24px]" />)}</div>}
-          <div key={filter} className="grid gap-5 sm:grid-cols-2">
-            {shown.map((r, i) => (
-              <div key={r._id} className="animate-pop-in" style={{ animationDelay: `${i * 60}ms` }}>
-                <RoleCard role={r} n={i + 1} />
-              </div>
+        {/* ---------- step 2: role ---------- */}
+        <div className="mt-10 grid gap-6 lg:grid-cols-[380px_1fr]">
+          {/* area photo: changes with the chosen area */}
+          <div className="relative h-56 overflow-hidden rounded-[28px] bg-navy-950 sm:h-64 lg:sticky lg:top-28 lg:h-[440px] lg:self-start">
+            {tabs.map((t) => (
+              <img
+                key={t.value}
+                src={t.image}
+                alt=""
+                loading="lazy"
+                className={cx('absolute inset-0 h-full w-full object-cover transition-all duration-700', t.value === active ? 'scale-100 opacity-100' : 'scale-105 opacity-0')}
+              />
             ))}
-          </div>
-          {!loading && !shown.length && <p className="text-navy-500">New roles are being added – check back soon.</p>}
-          <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-[24px] bg-gradient-to-r from-navy-950 to-navy-800 p-6 text-white sm:flex-row sm:items-center">
-            <div>
-              <p className="font-display text-xl font-semibold">Ready to apply?</p>
-              <p className="text-sm text-navy-200">One short form · your CV · about three minutes.</p>
+            <span className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/25 to-transparent" aria-hidden />
+            <div className="absolute inset-x-6 bottom-6 text-white">
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-brand-300">Now showing</p>
+              <p key={active} className="mt-1 animate-fade-in font-display text-3xl font-semibold">{area.label}</p>
+              <p className="mt-1 text-sm text-white/75">
+                {loading ? 'Loading roles…' : `${shown.length} role${shown.length === 1 ? '' : 's'} · ${positionCount} position${positionCount === 1 ? '' : 's'}`}
+              </p>
             </div>
-            <Magnetic><Button to="/recruiting#apply" variant="brand" iconRight={ArrowRight}>Start application</Button></Magnetic>
+          </div>
+
+          {/* role list */}
+          <div className="flex min-w-0 flex-col rounded-[28px] bg-white p-3 ring-1 ring-navy-100 sm:p-4">
+            <div className="px-3 pb-2 pt-2 sm:px-4"><StepLabel n="2">Choose a role to apply</StepLabel></div>
+            {loading && <div className="space-y-2 p-3">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton h-16 rounded-2xl" />)}</div>}
+            {!loading && !shown.length && <p className="px-4 py-10 text-navy-500">New roles are being added – check back soon.</p>}
+            <ul key={active} className="animate-fade-in divide-y divide-navy-100">
+              {shown.map((r, i) => <RoleRow key={r._id} role={r} n={i + 1} showArea={active === 'all'} />)}
+            </ul>
+            <div className="mt-4 flex flex-col items-start justify-between gap-4 rounded-2xl bg-navy-950 p-5 text-white sm:flex-row sm:items-center">
+              <div>
+                <p className="font-semibold">Can&apos;t find your role?</p>
+                <p className="text-sm text-navy-200">Choose “Others” on the form and tell us what you do.</p>
+              </div>
+              <Button to="/recruiting#apply" variant="brand" iconRight={ArrowRight}>Start application</Button>
+            </div>
           </div>
         </div>
       </div>
@@ -560,7 +580,7 @@ function Process() {
     <section className="bg-white py-28" aria-labelledby="process-heading">
       <div className="container-page grid gap-14 lg:grid-cols-[1fr_1.25fr]">
         <div className="lg:sticky lg:top-32 lg:self-start">
-          <Index n="02" label="How it works" />
+          <Index n="01" label="How it works" />
           <h2 id="process-heading" className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">Three steps to<br />your <span className="brand-text">next role.</span></h2>
           <div className="mt-8"><Magnetic><Button to="/recruiting#apply" variant="primary" size="lg" iconRight={ArrowRight}>Start now</Button></Magnetic></div>
         </div>
@@ -591,7 +611,7 @@ function Faq() {
     <section className="bg-mist py-28" aria-labelledby="faq-heading">
       <div className="container-page grid gap-14 lg:grid-cols-[1fr_1.5fr]">
         <div>
-          <Index n="07" label="FAQ" />
+          <Index n="05" label="FAQ" />
           <h2 id="faq-heading" className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">Good <span className="brand-text">questions.</span></h2>
         </div>
         <div className="divide-y divide-navy-100 border-y border-navy-100">
@@ -656,7 +676,7 @@ function Finale() {
             <Link to="/referrals" className="group rounded-3xl bg-gradient-to-br from-brand-400 to-brand-600 p-6 transition duration-500 hover:-translate-y-1 hover:shadow-glow-lg">
               <Gift className="h-5 w-5 text-white" aria-hidden />
               <p className="mt-6 text-sm text-white/85">Know someone brilliant?</p>
-              <p className="mt-1 flex items-center gap-2 font-display text-2xl font-semibold text-white">Refer & earn points <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" aria-hidden /></p>
+              <p className="mt-1 flex items-center gap-2 font-display text-2xl font-semibold text-white">Refer & earn commission <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" aria-hidden /></p>
             </Link>
           ) : (
             <Link to="/training" className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-400 to-brand-600 p-6 transition duration-500 hover:-translate-y-1 hover:shadow-glow-lg">
@@ -703,13 +723,13 @@ export default function Home() {
     <>
       <Seo jsonLd={jsonLd} />
       <Hero />
-      <RolesExplorer />
       <Process />
       <Pathways />
       <Ribbons />
       <CoveringFields />
       <Services />
       {SHOW_FAQ && <Faq />}
+      <RolesExplorer />
       <Finale />
     </>
   );

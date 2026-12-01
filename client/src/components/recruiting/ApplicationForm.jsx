@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { User, Mail, Phone, Send, CheckCircle2, Copy, Gift, RotateCcw, Tag, Briefcase } from 'lucide-react';
+import { User, Mail, Phone, Send, CheckCircle2, Gift, RotateCcw, Tag, Briefcase } from 'lucide-react';
 import api, { errorMessage, fieldErrors } from '../../lib/api';
 import { INDUSTRY_LABEL } from '../../lib/constants';
 import { cx } from '../../lib/format';
@@ -8,7 +8,6 @@ import { Input, Select, Checkbox } from '../ui/Form';
 import { Alert } from '../ui/Feedback';
 import FileDrop from '../ui/FileDrop';
 import Button from '../ui/Button';
-import { useToast } from '../../context/ToastContext';
 import { REFERRALS_ENABLED } from '../../lib/features';
 import SuccessDialog from './SuccessDialog';
 import { useLivePublic } from '../../lib/publicLive';
@@ -43,7 +42,6 @@ function validate(v, file, role) {
  *  - onProgress: ({ personal, role, cv, consent, submitted }) – live completion for a stepper
  */
 export default function ApplicationForm({ initialRole, initialRef, maxMb = 5, accepting = true, selectRole, onProgress }) {
-  const toast = useToast();
   const [values, setValues] = useState({ ...EMPTY, role: initialRole || '', referralCode: initialRef || '' });
   const [file, setFile] = useState(null);
   const [errors, setErrors] = useState({});
@@ -206,14 +204,6 @@ export default function ApplicationForm({ initialRole, initialRef, maxMb = 5, ac
   };
 
   if (result) {
-    const copy = async () => {
-      try {
-        await navigator.clipboard.writeText(result.myReferral.link);
-        toast.success('Referral link copied');
-      } catch {
-        toast.error('Could not copy – please copy it manually');
-      }
-    };
     const popup = <SuccessDialog open={popupOpen} result={result} onClose={() => setPopupOpen(false)} onApplyAgain={reset} />;
     return (
       <div className="animate-scale-in text-center">
@@ -229,15 +219,11 @@ export default function ApplicationForm({ initialRole, initialRef, maxMb = 5, ac
         </dl>
         {REFERRALS_ENABLED && result.referralApplied && <p className="mt-4 text-sm font-medium text-emerald-700">Your referral has been credited – thank you!</p>}
 
-        {REFERRALS_ENABLED && result.myReferral?.code && (
-          <div className="mx-auto mt-8 max-w-md rounded-2xl border border-brand-200 bg-brand-50 p-5 text-left">
-            <p className="flex items-center gap-2 text-sm font-semibold text-navy-900"><Gift className="h-4 w-4 text-brand-600" aria-hidden /> Refer friends & earn points</p>
-            <p className="mt-1 text-xs text-navy-500">Your personal code is <span className="font-mono font-semibold text-navy-900">{result.myReferral.code}</span>. Keep it safe – you'll need it with your email to check your points.</p>
-            <div className="mt-3 flex gap-2">
-              <input readOnly value={result.myReferral.link} className="input input-sm flex-1 font-mono text-xs" aria-label="Your referral link" onFocus={(e) => e.target.select()} />
-              <Button size="sm" variant="primary" icon={Copy} onClick={copy}>Copy</Button>
-            </div>
-          </div>
+        {REFERRALS_ENABLED && (
+          <Link to="/referrals" className="mx-auto mt-8 flex max-w-md items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-left transition hover:border-brand-300">
+            <Gift className="h-5 w-5 shrink-0 text-brand-600" aria-hidden />
+            <span className="text-sm text-navy-600"><b className="text-navy-900">Know someone great?</b> Become a Refer &amp; Earn member and earn commission when they get hired.</span>
+          </Link>
         )}
 
         <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">

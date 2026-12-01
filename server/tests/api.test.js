@@ -97,7 +97,8 @@ describe('public', () => {
   test('accepts a valid application and blocks duplicates', async () => {
     const ok = await apply(base());
     assert.equal(ok.status, 201, ok.body.message);
-    assert.ok(ok.body.myReferral.code);
+    assert.equal(ok.body.myReferral, undefined, 'applicants are not auto-enrolled in Refer & Earn');
+    assert.equal(await Referrer.countDocuments({ email: 'cand@example.com' }), 0);
     const dup = await apply(base());
     assert.equal(dup.status, 409);
   });
@@ -145,7 +146,7 @@ describe('public', () => {
     assert.equal(list.body.items[0].company, 'Lotus Hotels');
   });
 
-  test('awards referral points and blocks self-referral', async () => {
+  test('links referred applications and blocks self-referral; join needs no phone', async () => {
     const join = await request(app).post('/api/public/referrals/join').send({ name: 'Ref Errer', email: 'ref@example.com' });
     assert.equal(join.status, 201);
     const { code } = join.body.referrer;
@@ -154,15 +155,25 @@ describe('public', () => {
     assert.equal(res.status, 201);
     assert.equal(res.body.referralApplied, true);
 
-    const self = await apply({ ...base(), email: 'ref@example.com', mobile: '+447700900555', referralCode: code });
+    // self-referral: a member applying with their own code is not credited (and, having applied, stops being a member)
+    const selfCode = (await request(app).post('/api/public/referrals/join').send({ name: 'Self Referrer', email: 'self@example.com' })).body.referrer.code;
+    const self = await apply({ ...base(), email: 'self@example.com', mobile: '+447700900555', referralCode: selfCode });
     assert.equal(self.body.referralApplied, false);
 
-    const r = await Referrer.findOne({ code });
-    assert.equal(r.totalPoints, 10);
+    // people who applied for a job can't become members – by email or by phone
+    const applicant = await request(app).post('/api/public/referrals/join').send({ name: 'Friend Person', email: 'friend@example.com' });
+    assert.equal(applicant.status, 409);
+    assert.match(applicant.body.message, /already applied/);
+    const byPhone = await request(app).post('/api/public/referrals/join').send({ name: 'New Person', email: 'new.person@example.com', mobile: '+44 7700 900999' });
+    assert.equal(byPhone.status, 409);
+
+    const again = await request(app).post('/api/public/referrals/join').send({ name: 'Ref Errer', email: 'REF@example.com' });
+    assert.equal(again.status, 409);
 
     const lookup = await request(app).post('/api/public/referrals/lookup').send({ email: 'ref@example.com', code });
     assert.equal(lookup.status, 200);
-    assert.equal(lookup.body.referrer.totalPoints, 10);
+    assert.deepEqual(lookup.body.stats, { referrals: 1, shortlisted: 0, hired: 0, earned: 0 });
+    assert.equal(lookup.body.history.length, 1);
   });
 });
 
@@ -223,12 +234,86 @@ describe('management', () => {
     assert.ok(res.body.items.every((a) => a.roleTitle === 'Others' && a.position));
   });
 
-  test('status change pays shortlist referral bonus once', async () => {
+  test('Refer & Earn: pick referrer → count by month + interview stage → enter total & % → commission', async () => {
     const appDoc = await Application.findOne({ email: 'friend@example.com' });
+    const ref = await Referrer.findOne({ email: 'ref@example.com' });
+    const thisMonth = Number(new Intl.DateTimeFormat('en', { month: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date()));
+    const year = Number(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date()));
+
+    // picker: referrers with their resume count for the month; applicants are never listed
+    let picker = (await superAgent.get('/api/referrals/picker').query({ year, month: thisMonth })).body;
+    assert.equal(picker.items.find((r) => r.code === ref.code).count, 1);
+    assert.ok(!picker.items.some((r) => r.email === 'self@example.com'), 'a member who applied is not a referrer');
+    picker = (await superAgent.get('/api/referrals/picker').query({ year, month: thisMonth, stage: 'hired' })).body;
+    assert.equal(picker.items.find((r) => r.code === ref.code).count, 0);
+
     await superAgent.patch(`/api/applications/${appDoc._id}/status`).send({ status: 'shortlisted' });
-    await superAgent.patch(`/api/applications/${appDoc._id}/status`).send({ status: 'interview' });
-    const r = await Referrer.findOne({ email: 'ref@example.com' });
-    assert.equal(r.totalPoints, 35);
+    await superAgent.patch(`/api/applications/${appDoc._id}/status`).send({ status: 'hired' });
+
+    // the referrer's resumes, filtered by interview stage, with per-stage counts
+    let detail = (await superAgent.get(`/api/referrals/referrers/${ref._id}/resumes`).query({ year, month: thisMonth, stage: 'hired' })).body;
+    assert.equal(detail.count, 1);
+    assert.equal(detail.stageCounts.hired, 1);
+    assert.equal(detail.resumes[0].application.status, 'hired');
+    assert.equal(detail.entry, null);
+    assert.equal((await superAgent.get(`/api/referrals/referrers/${ref._id}/resumes`).query({ year, month: thisMonth, stage: 'interview' })).body.count, 0);
+
+    // staff type the total amount and the % → commission
+    const bad = await superAgent.put(`/api/referrals/referrers/${ref._id}/commission`).send({ year, month: thisMonth, stage: 'hired', totalAmount: 50000, percent: 150 });
+    assert.equal(bad.status, 400);
+    const noMonth = await superAgent.put(`/api/referrals/referrers/${ref._id}/commission`).send({ year, month: 0, totalAmount: 50000, percent: 10 });
+    assert.equal(noMonth.status, 400);
+    let saved = await superAgent.put(`/api/referrals/referrers/${ref._id}/commission`).send({ year, month: thisMonth, stage: 'hired', totalAmount: 50000, percent: 10 });
+    assert.equal(saved.status, 200);
+    assert.deepEqual([saved.body.entry.resumes, saved.body.entry.commission], [1, 5000]);
+    // saving again replaces that month's figure
+    saved = await superAgent.put(`/api/referrals/referrers/${ref._id}/commission`).send({ year, month: thisMonth, stage: 'hired', totalAmount: 40000, percent: 12.5 });
+    assert.equal(saved.body.entry.commission, 5000);
+
+    detail = (await superAgent.get(`/api/referrals/referrers/${ref._id}/resumes`).query({ year, month: thisMonth })).body;
+    assert.deepEqual([detail.entry.totalAmount, detail.entry.percent, detail.entry.commission], [40000, 12.5, 5000]);
+    assert.equal(detail.yearCommission, 5000);
+
+    // Referrers tab + page totals use the entered figures
+    const report = (await superAgent.get('/api/referrals/report').query({ year, month: thisMonth, sort: 'commission', dir: 'desc' })).body;
+    const row = report.items[0];
+    assert.equal(row.code, ref.code);
+    assert.deepEqual([row.stats.resumes, row.stats.shortlisted, row.stats.hired, row.stats.amount, row.stats.commission], [1, 1, 1, 40000, 5000]);
+    assert.equal(report.totals.commission, 5000);
+    assert.equal(report.months[thisMonth - 1].commission, 5000);
+    assert.ok(!report.items.some((r) => r.email === 'self@example.com'));
+    const other = (await superAgent.get('/api/referrals/report').query({ year, month: thisMonth === 1 ? 2 : 1, activity: 'active' })).body;
+    assert.equal(other.items.length, 0);
+
+    // drawer
+    const drawer = (await superAgent.get(`/api/referrals/referrers/${ref._id}`)).body;
+    assert.equal(drawer.months[thisMonth - 1].hired, 1);
+    assert.equal(drawer.allTime.commission, 5000);
+
+    // the member sees their commission, never the total amount
+    const lookup = (await request(app).post('/api/public/referrals/lookup').send({ email: 'ref@example.com', code: ref.code })).body;
+    assert.deepEqual(lookup.stats, { referrals: 1, shortlisted: 1, hired: 1, earned: 5000 });
+    assert.equal(JSON.stringify(lookup).includes('40000'), false);
+
+    // remove the month's entry
+    assert.equal((await superAgent.delete(`/api/referrals/referrers/${ref._id}/commission`).query({ year, month: thisMonth })).status, 200);
+    assert.equal((await superAgent.get(`/api/referrals/referrers/${ref._id}/resumes`).query({ year, month: thisMonth })).body.entry, null);
+
+    // a member who later applies for a job stops being a referrer: hidden, code dead, no commission
+    const late = (await request(app).post('/api/public/referrals/join').send({ name: 'Late Applicant', email: 'late@example.com' })).body.referrer;
+    const lateRef = await Referrer.findOne({ code: late.code });
+    assert.ok((await superAgent.get('/api/referrals/report').query({ search: late.code })).body.items.length === 1);
+    assert.equal((await apply({ ...base(), email: 'late@example.com', mobile: '+447700900777' })).status, 201);
+    assert.equal((await superAgent.get('/api/referrals/report').query({ search: late.code })).body.items.length, 0);
+    assert.equal((await superAgent.get(`/api/referrals/referrers/${lateRef._id}`)).status, 404);
+    assert.equal((await request(app).get(`/api/public/referrals/validate/${late.code}`)).body.valid, false);
+    assert.equal((await request(app).post('/api/public/referrals/lookup').send({ email: 'late@example.com', code: late.code })).status, 403);
+    const viaApplicant = await apply({ ...base(), email: 'pal@example.com', mobile: '+447700900778', referralCode: late.code });
+    assert.equal(viaApplicant.body.referralApplied, false);
+
+    // staff without the referrals permission are refused
+    await User.create({ name: 'Viewer', email: 'viewer@test.com', password: PASSWORD, role: 'admin', permissions: [PERMISSIONS.CANDIDATES_VIEW] });
+    assert.equal((await (await login('viewer@test.com')).get('/api/referrals/report')).status, 403);
   });
 
   test('exports Excel', async () => {
@@ -296,7 +381,7 @@ describe('management', () => {
   });
 
   test('audit log records admin actions', async () => {
-    const res = await superAgent.get('/api/audit-logs');
+    const res = await superAgent.get('/api/audit-logs').query({ limit: 100 });
     const actions = res.body.items.map((i) => i.action);
     assert.ok(actions.includes('candidates.exported'));
     assert.ok(actions.includes('application.status_changed'));
