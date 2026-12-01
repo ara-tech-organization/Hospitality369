@@ -172,7 +172,7 @@ describe('public', () => {
 
     const lookup = await request(app).post('/api/public/referrals/lookup').send({ email: 'ref@example.com', code });
     assert.equal(lookup.status, 200);
-    assert.deepEqual(lookup.body.stats, { referrals: 1, shortlisted: 0, hired: 0, earned: 0 });
+    assert.deepEqual(lookup.body.stats, { referrals: 1, shortlisted: 0, hired: 0 });
     assert.equal(lookup.body.history.length, 1);
   });
 });
@@ -290,10 +290,10 @@ describe('management', () => {
     assert.equal(drawer.months[thisMonth - 1].hired, 1);
     assert.equal(drawer.allTime.commission, 5000);
 
-    // the member sees their commission, never the total amount
+    // the public site shows counts only – no commission or amounts at all
     const lookup = (await request(app).post('/api/public/referrals/lookup').send({ email: 'ref@example.com', code: ref.code })).body;
-    assert.deepEqual(lookup.stats, { referrals: 1, shortlisted: 1, hired: 1, earned: 5000 });
-    assert.equal(JSON.stringify(lookup).includes('40000'), false);
+    assert.deepEqual(lookup.stats, { referrals: 1, shortlisted: 1, hired: 1 });
+    assert.equal(/40000|5000|commission|earn/i.test(JSON.stringify(lookup)), false);
 
     // remove the month's entry
     assert.equal((await superAgent.delete(`/api/referrals/referrers/${ref._id}/commission`).query({ year, month: thisMonth })).status, 200);

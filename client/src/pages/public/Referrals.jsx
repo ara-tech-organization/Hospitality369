@@ -10,7 +10,7 @@ import { Alert, Badge } from '../../components/ui/Feedback';
 import { usePublicConfig } from '../../hooks/usePublicConfig';
 import api, { errorMessage, fieldErrors } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
-import { cx, formatDate, formatINR } from '../../lib/format';
+import { cx, formatDate } from '../../lib/format';
 import { REJECTION_REASONS } from '../../lib/constants';
 import { Reveal, Tilt } from '../../components/motion';
 
@@ -203,17 +203,13 @@ function LookupForm({ onFound }) {
     return (
       <div className="animate-scale-in space-y-5">
         <p className="text-sm text-navy-500">Hi <b className="text-navy-900">{r.name.split(' ')[0]}</b> – here is how your referrals are doing.</p>
-        <div className="grid grid-cols-4 gap-2">
-          {[['Referred', stats.referrals], ['Shortlisted', stats.shortlisted], ['Hired', stats.hired]].map(([l, val]) => (
-            <div key={l} className="rounded-2xl bg-mist p-3 text-center ring-1 ring-navy-100">
-              <p className="font-display text-2xl font-semibold text-navy-950">{val}</p>
-              <p className="text-[11px] font-semibold text-navy-500">{l}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {[['Referred', stats.referrals], ['Shortlisted', stats.shortlisted], ['Hired', stats.hired]].map(([l, val], i) => (
+            <div key={l} className={cx('rounded-2xl p-3 text-center ring-1', i === 2 ? 'bg-navy-950 ring-navy-950' : 'bg-mist ring-navy-100')}>
+              <p className={cx('font-display text-2xl font-semibold', i === 2 ? 'text-brand-300' : 'text-navy-950')}>{val}</p>
+              <p className={cx('text-[11px] font-semibold', i === 2 ? 'text-navy-200' : 'text-navy-500')}>{l}</p>
             </div>
           ))}
-          <div className="rounded-2xl bg-navy-950 p-3 text-center">
-            <p className="truncate font-display text-lg font-semibold leading-8 text-brand-300">{formatINR(stats.earned)}</p>
-            <p className="text-[11px] font-semibold text-navy-200">Earned</p>
-          </div>
         </div>
         <ShareBox link={r.link} code={r.code} />
         <div>
@@ -284,10 +280,10 @@ export default function Referrals() {
               <KeyRound className="h-3.5 w-3.5" aria-hidden /> Refer &amp; Earn
             </p>
             <h1 className="mt-6 animate-fade-up text-[40px] font-semibold leading-[1.04] tracking-[-.04em] text-navy-950 [animation-delay:100ms] sm:text-5xl xl:text-6xl">
-              Open the door for great people. <span className="brand-text">Earn when they&apos;re hired.</span>
+              Open the door for great people. <span className="brand-text">Help them get hired.</span>
             </h1>
             <p className="mt-5 max-w-lg animate-fade-up text-lg leading-relaxed text-navy-500 [animation-delay:200ms]">
-              Get your own key card – a personal code and link. Share it with chefs, bartenders and front-office stars. When someone you referred gets hired, you earn commission.
+              Get your own key card – a personal code and link. Share it with chefs, bartenders and front-office stars. Follow every step as they move from application to hire.
             </p>
             <ul className="mt-6 flex animate-fade-up flex-wrap gap-x-6 gap-y-2 text-sm text-navy-600 [animation-delay:300ms]">
               {['Free to join', 'Ready in 30 seconds', 'Track every step'].map((x) => (
@@ -313,7 +309,7 @@ export default function Referrals() {
               ))}
             </div>
             <h2 className="font-display text-2xl font-semibold text-navy-950">{tab === 'join' ? (joined ? 'You’re in!' : 'Want to be a member?') : 'Welcome back'}</h2>
-            <p className="mb-6 mt-1 text-sm text-navy-500">{tab === 'join' ? (joined ? 'Share your link and start earning.' : 'Tell us who you are – it takes 30 seconds.') : 'Enter your email and member code to see your referrals.'}</p>
+            <p className="mb-6 mt-1 text-sm text-navy-500">{tab === 'join' ? (joined ? 'Share your link with friends.' : 'Tell us who you are – it takes 30 seconds.') : 'Enter your email and member code to see your referrals.'}</p>
             {tab === 'join'
               ? (paused && !joined ? <Alert tone="info">New members can&apos;t join at the moment. Please check back soon.</Alert> : <JoinForm onName={setTypedName} onJoined={setJoined} joined={joined} />)
               : <LookupForm onFound={setFound} />}
@@ -373,7 +369,7 @@ export default function Referrals() {
             {[
               ['Who can join?', 'Anyone who loves hospitality – except people who have applied for a job with us.'],
               ['Who can I refer?', 'Chefs, bartenders, front office, housekeeping, banquet and restaurant teams – anyone looking for a hospitality role.'],
-              ['How do I get paid?', 'When someone you referred is hired, our team works out your commission and it appears as “Earned” in My referrals.'],
+              ['How do I follow my referrals?', 'Open “My referrals” with your email and member code to see who applied and how far they got.'],
             ].map(([q, a], i) => (
               <Reveal key={q} delay={i * 80} className="rounded-3xl bg-white p-7 ring-1 ring-navy-100">
                 <p className="font-display text-lg font-semibold text-navy-950">{q}</p>

@@ -222,7 +222,7 @@ export default function ApplicationForm({ initialRole, initialRef, maxMb = 5, ac
         {REFERRALS_ENABLED && (
           <Link to="/referrals" className="mx-auto mt-8 flex max-w-md items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-left transition hover:border-brand-300">
             <Gift className="h-5 w-5 shrink-0 text-brand-600" aria-hidden />
-            <span className="text-sm text-navy-600"><b className="text-navy-900">Know someone great?</b> Become a Refer &amp; Earn member and earn commission when they get hired.</span>
+            <span className="text-sm text-navy-600"><b className="text-navy-900">Know someone great?</b> Become a Refer &amp; Earn member and share our hospitality jobs with them.</span>
           </Link>
         )}
 

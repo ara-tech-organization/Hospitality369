@@ -99,7 +99,7 @@ export default function Navbar({ transparent = false }) {
       {open && (
         <div id="mobile-nav" className="animate-fade-in border-t border-navy-100 bg-white xl:hidden">
           <ul className="container-page grid max-h-[calc(100vh-72px)] gap-1 overflow-y-auto py-4 sm:grid-cols-2">
-            {[...MAIN_NAV, ...(REFERRALS_ENABLED ? [{ to: '/referrals', label: 'Refer & Earn', icon: Gift, blurb: 'Earn commission on hires' }] : [])].map(({ to, label, icon: Icon, blurb }) => (
+            {[...MAIN_NAV, ...(REFERRALS_ENABLED ? [{ to: '/referrals', label: 'Refer & Earn', icon: Gift, blurb: 'Refer friends for hospitality jobs' }] : [])].map(({ to, label, icon: Icon, blurb }) => (
               <li key={to}>
                 <NavLink
                   to={to}

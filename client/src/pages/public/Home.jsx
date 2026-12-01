@@ -676,7 +676,7 @@ function Finale() {
             <Link to="/referrals" className="group rounded-3xl bg-gradient-to-br from-brand-400 to-brand-600 p-6 transition duration-500 hover:-translate-y-1 hover:shadow-glow-lg">
               <Gift className="h-5 w-5 text-white" aria-hidden />
               <p className="mt-6 text-sm text-white/85">Know someone brilliant?</p>
-              <p className="mt-1 flex items-center gap-2 font-display text-2xl font-semibold text-white">Refer & earn commission <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" aria-hidden /></p>
+              <p className="mt-1 flex items-center gap-2 font-display text-2xl font-semibold text-white">Refer a friend <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" aria-hidden /></p>
             </Link>
           ) : (
             <Link to="/training" className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-400 to-brand-600 p-6 transition duration-500 hover:-translate-y-1 hover:shadow-glow-lg">

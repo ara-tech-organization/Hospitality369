@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const JobRole = require('../models/JobRole');
 const Application = require('../models/Application');
 const Setting = require('../models/Setting');
-const { Referrer, Referral, CommissionEntry } = require('../models/Referral');
+const { Referrer, Referral } = require('../models/Referral');
 const { Program, Enquiry } = require('../models/Program');
 const storage = require('../services/storage');
 const referralService = require('../services/referral.service');
@@ -231,17 +231,14 @@ const joinReferral = asyncHandler(async (req, res) => {
   });
 });
 
-/** A member checks their own referrals with email + code. Shows counts and commission earned – never the hire amount. */
+/** A member checks their own referrals with email + code. Counts and stages only – no money figures on the public site. */
 const lookupReferral = asyncHandler(async (req, res) => {
   const referrer = await Referrer.findOne({ email: req.body.email, code: req.body.code });
   if (!referrer) throw ApiError.notFound('No member matches that email and code');
   if (await referralService.isApplicant(referrer)) {
     throw ApiError.forbidden('You have applied for a job with us, so you are no longer a Refer & Earn member.');
   }
-  const [entries, referrals] = await Promise.all([
-    CommissionEntry.find({ referrer: referrer._id }).sort({ year: -1, month: -1 }).select('year month commission').lean(),
-    Referral.find({ referrer: referrer._id }).sort({ createdAt: -1 }).limit(100).populate('application', 'roleTitle position').lean(),
-  ]);
+  const referrals = await Referral.find({ referrer: referrer._id }).sort({ createdAt: -1 }).limit(100).populate('application', 'roleTitle position').lean();
   const valid = referrals.filter((r) => r.status === 'valid');
   res.json({
     success: true,
@@ -255,10 +252,7 @@ const lookupReferral = asyncHandler(async (req, res) => {
       referrals: valid.length,
       shortlisted: valid.filter((r) => r.shortlistedAt).length,
       hired: valid.filter((r) => r.hiredAt).length,
-      earned: referralService.money(entries.reduce((sum, e) => sum + e.commission, 0)),
     },
-    // commission per month – the hire / total amount itself stays private
-    earnings: entries.map((e) => ({ year: e.year, month: e.month, commission: e.commission })),
     history: referrals.map((r) => ({
       candidate: maskName(r.candidateName),
       role: r.application?.position || r.application?.roleTitle || '',
