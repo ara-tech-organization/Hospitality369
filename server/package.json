@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "seed": "node src/scripts/seed.js",
     "seed:demo": "node src/scripts/seed.js --demo",
+    "reset-superadmin": "node src/scripts/resetSuperAdmin.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js"
   },
   "dependencies": {
